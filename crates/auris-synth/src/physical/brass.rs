@@ -338,12 +338,20 @@ pub(super) fn descriptors() -> Vec<ParamDescriptor> {
         // A brass part is as often a section's chords as one line: off unless asked.
         ParamDescriptor::toggle(P_LEGATO, "legato", "Legato", false),
         ParamDescriptor::new(P_TECHNIQUE, "technique", "Technique", 0.0, 4.0, 0.0)
-            .with_choices(TECHNIQUES),
+            .with_choices(TECHNIQUES)
+            .with_description(
+                "Fall and Doit start when the key comes up and last longer with a longer Release. \
+                 They are not the Fall of Melody Expression, which bends the note before it ends.",
+            ),
         lungs::breathing(P_BREATHING, false),
         lungs::capacity(P_LUNGS),
         ParamDescriptor::percent(P_KEY_NOISE, "key_noise", "Key Noise", KEY_NOISE),
         ParamDescriptor::new(P_MUTE, "mute", "Mute", 0.0, 6.0, 0.0).with_choices(MUTES),
-        ParamDescriptor::percent(P_MUTE_OPENING, "mute_opening", "Mute Opening", 0.5),
+        ParamDescriptor::percent(P_MUTE_OPENING, "mute_opening", "Mute Opening", 0.5)
+            .with_description(
+                "How far the hand or the plunger is off the bell. Only the wah mute with its stem in \
+                 and the plunger move.",
+            ),
     ]
 }
 

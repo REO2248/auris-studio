@@ -375,7 +375,9 @@ impl Model {
             Self::Ocarina => {
                 "Ocarina, blown bottle, xun: breath across a hollow vessel, one resonance and no pipe"
             }
-            Self::Brass => "Trumpet, horn, trombone and tuba: buzzing lips into a flared tube",
+            Self::Brass => {
+                "Trumpet, flugelhorn, horn, trombones, euphonium and tuba: buzzing lips into a flared tube"
+            }
             Self::Harp => "A concert harp: a gut string for every note, plucked by the fingertips",
             Self::Timpani => {
                 "Timpani, kettledrums: a head over a kettle of air, felt sticks, rolls"

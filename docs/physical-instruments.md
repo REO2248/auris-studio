@@ -52,7 +52,7 @@ that wave sample by sample.
 | Whistles | An air jet across the window of an open pipe: a tin whistle, a flute, a piccolo, a recorder | Instrument, breath pressure, jet shape, breath noise, attack, vibrato, legato, technique, breathing, lung capacity, key noise |
 | Bamboo Flute | End-blown shakuhachi with meri head-nod and mura-iki breath burst, dizi coupled to a nonlinear dimo reed membrane, or closed-pipe pan flute | Instrument (Shakuhachi, Dizi, Pan Flute), breath pressure, jet shape, breath noise, dimo membrane, meri head-nod, attack, release, vibrato, legato, technique |
 | Vessel Flute | Closed-cavity Helmholtz resonator with quarter-period jet delay and no pipe harmonic series: terracotta ocarina, blown glass bottle, or unglazed clay xun | Instrument (Ocarina, Blown Bottle, Xun), breath pressure, jet shape, breath noise, vessel tone, breath scoop, attack, release, vibrato, legato, technique (Normal, Overblown Chiff, Flutter), finger noise |
-| Brass | Lips buzzing as a valve into a tube that flares into a bell; the wave steepening on its way there, open or muted: trumpet, horn, trombone, tuba | Instrument, mute (Open, Harmon, Straight, Cup), breath pressure, brassiness, breath noise, attack, vibrato, legato, technique, breathing, lung capacity, key noise |
+| Brass | Lips buzzing as a valve into a tube that flares into a bell; the wave steepening on its way there, open or muted: trumpet, horn, trombone, tuba, flugelhorn, bass trombone, euphonium | Instrument, mute (Open, Straight, Cup, Harmon, Wah Mute Stem In, Plunger, Stopped Hand), mute opening, breath pressure, brassiness, breath noise, attack, vibrato, legato, technique, breathing, lung capacity, key noise |
 
 Every model also has **Level**, **Stereo Width** and **Quality**.
 
@@ -212,7 +212,21 @@ Some of what these do is worth knowing before you hear it.
   its level as long as it is held. Each instrument's bell, how sharply it radiates
   and how its lips stand were fitted to the Iowa recordings of that instrument at three
   dynamics — the trumpet's bright band near 1.2 kHz, the trombone's lower one, the horn's hand
-  in its bell. There is no mute yet: General MIDI's muted trumpet plays the open one.
+  in its bell. General MIDI's muted trumpet plays through the straight mute.
+- **A mute worked by hand stands after the place where the wave steepens**, so it changes what the
+  bell lets out and what it sends back, and nothing else. **Mute Opening** moves the hand off the
+  stem or the plunger off the bell; at the top the plunger is gone and the bell is the open one. A
+  mute the instrument does not have plays as its straight one: only the horn has a stopped hand,
+  and the horn, the tuba and the euphonium have no plunger.
+- **Fall and Doit begin when the key comes up.** A trombone's fall is its slide and never goes
+  further than the slide is long; valves and lips glide through the partials of the tube, held up
+  for a moment at each. **Shake** throws the note between its own partial and the next. The
+  **Fall** of Melody Expression is something else: it bends the pitch *before* the note ends, on
+  any instrument.
+- **Not all of the brass was fitted to recordings.** The bass trombone was. The flugelhorn and the
+  euphonium were fitted only to how bright they should be beside the trumpet and over their own
+  fundamental. The slide fall follows twenty-two recorded falls. The plunger rests on one player's
+  F4 and a calculated plunger, the valve falls, doits and shakes on the tube alone.
 - **Wind players can be made to breathe.** With **Breathing** on, the air that sounds a brass
   instrument, a reed or a whistle comes out of a chest of **Lung Capacity** litres. As the last
   eighth goes the pressure gives way and the note thins; when it is gone the player breathes in
@@ -491,6 +505,7 @@ closer.
 | Whistles, mel distance of the settled tone | tin whistle scale | 0.017 | 0.018 |
 | Hammered Strings, mel distance | hammered dulcimer | 0.234 | 0.241 |
 | Brass, first ten harmonics and the octave bands from 2 to 16 kHz | trumpet E3–B5, horn C2–B4, trombone E2–B3, tuba C1–B2, at *pp*, *mf*, *ff*; the middle note of each capture held out | 2.4, 3.0, 3.5, 4.0 dB | — |
+| Bass trombone, the same | 105 single notes, keys 24 to 59; every second one held out | 3.3 dB mean, worst 6.2 | — |
 | Timpani, partials over time | five drums struck *forte*, 90–190 Hz | 2.0 dB | — |
 | Harp, decay rate of the fundamental | VSCO-2 harp, 23 notes E1–F7 | a factor of 1.25 (median, either way) | — |
 | Flute and double reeds, first ten harmonics | flute without vibrato, oboe, bassoon at *pp*, *mf*, *ff*; the middle note of each capture held out | 8.0, 10.7, 8.0 dB | — |

@@ -1015,6 +1015,27 @@ pub fn factory_sound_families() -> &'static [SoundFamily] {
                     ("French horn", &[("instrument", 1.0)]),
                     ("Trombone", &[("instrument", 2.0)]),
                     ("Tuba", &[("instrument", 3.0)]),
+                    ("Stem-in wah trumpet", &[("mute", 4.0), ("level", -9.2)]),
+                    (
+                        "Plunger trumpet",
+                        &[("mute", 5.0), ("mute_opening", 0.35), ("level", -10.8)],
+                    ),
+                    (
+                        "Plunger trombone",
+                        &[
+                            ("instrument", 2.0),
+                            ("mute", 5.0),
+                            ("mute_opening", 0.35),
+                            ("level", -14.4),
+                        ],
+                    ),
+                    ("Stopped horn", &[("instrument", 1.0), ("mute", 6.0)]),
+                    ("Flugelhorn", &[("instrument", 4.0)]),
+                    ("Bass trombone", &[("instrument", 5.0)]),
+                    ("Euphonium", &[("instrument", 6.0)]),
+                    ("Trumpet falls", &[("technique", 2.0), ("level", -13.2)]),
+                    ("Trumpet doits", &[("technique", 3.0), ("level", -13.2)]),
+                    ("Trumpet shakes", &[("technique", 4.0)]),
                 ],
             ),
             family(
@@ -1377,6 +1398,16 @@ pub(crate) fn factory_sound_tags(name: &str) -> &'static str {
         "Mandolin" => "mandolin plucked courses folk bluegrass pick world",
         "Mandolin tremolo" => "mandolin tremolo sustained courses folk italian pick world",
         "Mandolin chop" => "mandolin chop muted offbeat rhythm bluegrass pick",
+        "Stem-in wah trumpet" => "trumpet brass jazz wah mute muted",
+        "Plunger trumpet" => "trumpet brass jazz big band plunger wah growl mute",
+        "Plunger trombone" => "trombone brass jazz big band plunger wah growl mute",
+        "Stopped horn" => "horn brass gestopft hand stopped muted orchestra",
+        "Flugelhorn" => "flugelhorn brass jazz ballad mellow",
+        "Bass trombone" => "bass trombone brass low orchestra big band",
+        "Euphonium" => "euphonium baritone brass band mellow",
+        "Trumpet falls" => "trumpet brass jazz big band fall pop",
+        "Trumpet doits" => "trumpet brass jazz big band doit",
+        "Trumpet shakes" => "trumpet brass jazz big band shake",
         _ => "",
     }
 }
@@ -1459,13 +1490,13 @@ mod tests {
     fn patch_register(name: &str, id: &str) -> u8 {
         match name {
             "Contrabass" | "Electric upright bass" | "Electric upright pizzicato" => 36,
-            "Electric cello" | "Cello" | "Bass choir" | "Trombone" | "Bassoon" | "Morin khuur" => {
-                48
-            }
+            "Electric cello" | "Cello" | "Bass choir" | "Trombone" | "Plunger trombone"
+            | "Euphonium" | "Bassoon" | "Morin khuur" => 48,
             "Tenor saxophone" | "Growl tenor sax" => 53,
             "Soprano saxophone" => 67,
             "Baritone saxophone" => 41,
             "Piccolo" => 86,
+            "Bass trombone" => 40,
             "Crotales" => 84,
             "Tuba" => 36,
             "Glockenspiel" | "Celesta" | "Worn celesta" | "Dream celesta" | "Music box"

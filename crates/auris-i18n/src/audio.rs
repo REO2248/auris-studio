@@ -443,6 +443,16 @@ const PLUGIN_NAMES: &[(&str, &str)] = &[
     ("Mandolin", "マンドリン"),
     ("Mandolin tremolo", "マンドリンのトレモロ"),
     ("Mandolin chop", "マンドリンのチョップ"),
+    ("Stem-in wah trumpet", "ステム入りワウ・トランペット"),
+    ("Plunger trumpet", "プランジャー・トランペット"),
+    ("Plunger trombone", "プランジャー・トロンボーン"),
+    ("Stopped horn", "ゲシュトップフト・ホルン"),
+    ("Flugelhorn", "フリューゲルホルン"),
+    ("Bass trombone", "バストロンボーン"),
+    ("Euphonium", "ユーフォニアム"),
+    ("Trumpet falls", "トランペット・フォール"),
+    ("Trumpet doits", "トランペット・ドイト"),
+    ("Trumpet shakes", "トランペット・シェイク"),
 ];
 
 /// Japanese versions of the one-line descriptions shown in the plugin browser.
@@ -632,8 +642,8 @@ const PLUGIN_DESCRIPTIONS: &[(&str, &str)] = &[
         "釜の空気の上に張った皮をフェルトのマレットで叩くティンパニ。ロールも可能",
     ),
     (
-        "Trumpet, horn, trombone and tuba: buzzing lips into a flared tube",
-        "トランペット・ホルン・トロンボーン・テューバ。唇の振動と朝顔に広がる管で鳴らす金管楽器",
+        "Trumpet, flugelhorn, horn, trombones, euphonium and tuba: buzzing lips into a flared tube",
+        "トランペット・フリューゲルホルン・ホルン・トロンボーン・ユーフォニアム・テューバ。唇の振動と朝顔に広がる管で鳴らす金管楽器",
     ),
     (
         "Hammer-excited coupled string courses with passive bridge coupling",
@@ -1149,6 +1159,7 @@ const PARAMETERS: &[(&str, &str)] = &[
     ("Pickup Low Cut", "ピックアップ低域カット"),
     ("Pickup Bass", "ピックアップ低音"),
     ("Pickup Treble", "ピックアップ高音"),
+    ("Mute Opening", "ミュートの開き"),
 ];
 
 /// The short names the progression pickers show, keyed on the catalogue's own name.
@@ -1522,6 +1533,15 @@ const CHOICES: &[(&str, &str)] = &[
     ("Crotales", "クロタル"),
     ("Tuned gong", "音階ゴング"),
     ("Mandolin", "マンドリン"),
+    ("Flugelhorn", "フリューゲルホルン"),
+    ("Bass Trombone", "バストロンボーン"),
+    ("Euphonium", "ユーフォニアム"),
+    ("Wah Mute Stem In", "ワウ・ミュート（ステムあり）"),
+    ("Plunger", "プランジャー"),
+    ("Stopped Hand", "ハンド・ストップ"),
+    ("Fall", "フォール"),
+    ("Doit", "ドイト"),
+    ("Shake", "シェイク"),
 ];
 
 const PARAMETER_DESCRIPTIONS: &[(&str, &str)] = &[
@@ -2416,6 +2436,14 @@ const PARAMETER_DESCRIPTIONS: &[(&str, &str)] = &[
     (
         "Preamplifier treble, around 3 kHz. Electric instruments only.",
         "プリアンプの高音（3 kHz 付近）です。エレクトリック楽器にだけ効きます。",
+    ),
+    (
+        "How far the hand or the plunger is off the bell. Only the wah mute with its stem in and the plunger move.",
+        "手やプランジャーをベルからどれだけ離すか。ステムありのワウ・ミュートとプランジャーだけに効きます。",
+    ),
+    (
+        "Fall and Doit start when the key comes up and last longer with a longer Release. They are not the Fall of Melody Expression, which bends the note before it ends.",
+        "フォールとドイトは鍵を離したときに始まり、Release が長いほど長く続きます。音の終わる前に音程を下げる Melody Expression の Fall とは別のものです。",
     ),
 ];
 
