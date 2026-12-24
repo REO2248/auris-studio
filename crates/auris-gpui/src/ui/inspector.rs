@@ -2018,6 +2018,7 @@ fn sound_artwork(
             | "auris.synth.botanical_kit"
             | "auris.physical.timpani"
             | "auris.physical.taiko"
+            | "auris.physical.concert_percussion"
             | "auris.synth.noisedrum"
             | "auris.synth.electro_kit"
             | "auris.synth.edm_kit"

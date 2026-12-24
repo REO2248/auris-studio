@@ -1091,7 +1091,7 @@ drawn on — in all four colour schemes, which is checked rather than eyeballed.
 
 The library includes **Physical Piano, Electric Piano, Harpsichord, Organ, Hammered Strings, Guitar,
 Electric Guitar, Bass, Harp, Folk Plucked, Sitar & Banjo, Strings, Folk Bowed, Mallet, Handpan,
-Bell, Timpani, Melodic Percussion, Reeds, Saxophone, Folk Reed, Whistles, Bamboo Flute, Vessel
+Bell, Timpani, Melodic Percussion, Concert Percussion, Reeds, Saxophone, Folk Reed, Whistles, Bamboo Flute, Vessel
 Flute and Brass**, plus **Physical Choir, Physical Drums (Stick, Wire Brush and Orchestra modes),
 Physical Percussion and Botanical Foley Kit**, with no sample files to install. New melodic
 tracks start on Physical Piano. Each is a model of the instrument itself — a hammer's felt, a

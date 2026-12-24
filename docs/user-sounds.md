@@ -50,6 +50,7 @@ combined with effects and saved as a new user sound.
 | Whistles | Tin whistle, Soft whistle, Airy whistle, Recorder |
 | Choir | Mixed choir, Soprano choir, Tenor choir, Bass choir |
 | Drums | Natural drum kit, Dry drum kit, Resonant drum kit |
+| Concert percussion | Concert percussion, Dry concert percussion, Dry field band, Soft mallets, Grand finale, Latin timbales, Low hand drum |
 
 These are editable parameter variants of their existing physical models. The first patch in
 each family keeps its previous default parameters. Names describe the intended timbre or

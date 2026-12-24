@@ -324,7 +324,7 @@ pub mod search_documentation {
         Document {
             topic: "physical-instruments",
             path: "docs/physical-instruments.md",
-            summary: "Physical modeling instruments (strings, winds, brass, guitar, bass, harp, piano, mallet), parameters, and registers.",
+            summary: "Physical modeling instruments (strings, winds, brass, guitar, bass, harp, piano, mallet, bells, timpani, concert percussion), parameters, and registers.",
             text: include_str!("../../../docs/physical-instruments.md"),
             is_guide: true,
         },

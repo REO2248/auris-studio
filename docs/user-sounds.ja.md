@@ -34,5 +34,6 @@ SoundFont のサウンドはライブラリファイルとバンク／プログ�
 | Whistles | Tin whistle、Soft whistle、Airy whistle、Recorder |
 | Choir | Mixed choir、Soprano choir、Tenor choir、Bass choir |
 | Drums | Natural drum kit、Dry drum kit、Resonant drum kit |
+| Concert percussion | Concert percussion、Dry concert percussion、Dry field band、Soft mallets、Grand finale、Latin timbales、Low hand drum |
 
 これらは既存の物理モデルに対する編集可能なパラメーターのバリエーションです。各ファミリーの最初のパッチは、従来の既定パラメーターを保持します。名前は意図した音色または演奏スタイルを示し、バリエーションは同じ基盤モデルを共有します。スコアは移調されないため、意図した音域にノートを書いてください。既存のプロジェクトは保存済みの設定を保持します。

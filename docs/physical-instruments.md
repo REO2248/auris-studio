@@ -4,7 +4,7 @@
 
 Choose **Physical Piano, Electric Piano, Harpsichord, Organ, Hammered Strings, Guitar,
 Electric Guitar, Bass, Harp, Folk Plucked, Sitar & Banjo, Strings, Folk Bowed, Mallet,
-Handpan, Bell, Timpani, Melodic Percussion, Reeds, Saxophone, Folk Reed, Whistles, Bamboo
+Handpan, Bell, Timpani, Melodic Percussion, Concert Percussion, Reeds, Saxophone, Folk Reed, Whistles, Bamboo
 Flute, Vessel Flute or Brass** in the sound library. Each is a built-in plugin with its own stable
 ID, such as `auris.physical.guitar`. New melodic tracks use Physical Piano. There are no sample
 files to install. **[Physical Choir](physical-choir.md)** is a separate instrument with its
@@ -53,6 +53,7 @@ that wave sample by sample.
 | Bamboo Flute | End-blown shakuhachi with meri head-nod and mura-iki breath burst, dizi coupled to a nonlinear dimo reed membrane, or closed-pipe pan flute | Instrument (Shakuhachi, Dizi, Pan Flute), breath pressure, jet shape, breath noise, dimo membrane, meri head-nod, attack, release, vibrato, legato, technique |
 | Vessel Flute | Closed-cavity Helmholtz resonator with quarter-period jet delay and no pipe harmonic series: terracotta ocarina, blown glass bottle, or unglazed clay xun | Instrument (Ocarina, Blown Bottle, Xun), breath pressure, jet shape, breath noise, vessel tone, breath scoop, attack, release, vibrato, legato, technique (Normal, Overblown Chiff, Flutter), finger noise |
 | Brass | Lips buzzing as a valve into a tube that flares into a bell; the wave steepening on its way there, open or muted: trumpet, horn, trombone, tuba, flugelhorn, bass trombone, euphonium | Instrument, mute (Open, Straight, Cup, Harmon, Wah Mute Stem In, Plunger, Stopped Hand), mute opening, breath pressure, brassiness, breath noise, attack, vibrato, legato, technique, breathing, lung capacity, key noise |
+| Concert Percussion | A kit of the orchestra's percussion table, one instrument under a pad: a tam-tam whose blow spreads upward through its plate, a field and a tenor drum with two heads on shut-in air, timbales and a djembe with one head over an open shell, temple blocks, finger cymbals, anvil, whip, ratchet, guiro, vibraslap | Beater hardness, damping, roll rate, tam-tam size, bloom, field drum tuning and wires, tenor drum, timbale and djembe tuning, wood tuning, metal tuning |
 
 Every model also has **Level**, **Stereo Width** and **Quality**.
 
@@ -306,6 +307,45 @@ Some of what these do is worth knowing before you hear it.
   so write them at sounding pitch, C6 to C8. The gong's first partials are an octave, and
   **Warble** is how far apart its pairs beat. Its attack is darker than the recorded one it was
   fitted to for about half a second.
+
+## The concert percussion kit
+
+Each pad is an instrument of the orchestra's percussion table. Two strokes on one instrument
+share its body, so a second blow meets what the first left ringing. Every other key is silent, so
+one part can play this kit and **Physical Drums** in its Orchestra mode without the two meeting.
+
+| Keys | Pads |
+| --- | --- |
+| 24, 25, 26 | Djembe bass, tone, slap |
+| 27, 28 | Timbale rim shot, shell |
+| 29, 30 | Field drum, and its press roll while the key is down |
+| 31, 32 | Tenor drum, and its mallet roll while the key is down |
+| 58, 65, 66, 73, 74 | Vibraslap, high and low timbale, guiro short and long, on General MIDI's keys for them |
+| 88–92 | Temple blocks, low to high |
+| 93, 94, 102 | Finger cymbals, anvil, the anvil's horn |
+| 95, 96 | Whip; ratchet, turning while the key is down |
+| 97, 98, 99, 100 | Tam-tam: middle, edge, roll while the key is down, struck with a hand on it |
+| 101 | A hand laid on the ringing tam-tam, which stops it |
+
+- **A tam-tam opens after the stroke.** The blow starts low and spreads up through the plate, which
+  is the wash that arrives a third of a second later. **Bloom** is how readily it spreads: late and
+  slow at zero, at once at the top. A soft stroke never opens, and a stroke on a tam-tam already
+  ringing opens sooner. A large one rings for over twenty seconds: leave an export the tail.
+- **The drums are heads over air.** The timbales and the djembe are one head over an open shell,
+  played by sticks or by several fingers at once. The field and tenor drum have two heads with the
+  air shut in between. The slack field drum starts sharp and falls when struck hard, and its wires
+  lift off the lower head and slap back, so they buzz late and longer after a loud stroke. **Field
+  Drum Wires** takes them off.
+- **Expression in a roll is how hard it is struck**, not only how loud: a swell on CC11 opens the
+  tam-tam and brightens the field and tenor drum. On a single stroke it is a plain fader.
+- **The small things are what they are made of.** The five temple blocks, the finger cymbals and
+  the anvil are struck by a beater whose contact is solved. The whip is two boards and the air they
+  squeeze out, the vibraslap eight pins loose in a shaken box, the guiro and the ratchet a stick or
+  a tongue passing ridges.
+- **Much of it is a guess.** The balance of the pads is by equal loudness, with the tam-tam, the
+  anvil and the field drum left to stand out; the tenor drum has no recording behind it, and the
+  velocity laws, the relative strength of most modes and the unevenness of the rolls were not
+  measured.
 
 ## Controls and performance
 

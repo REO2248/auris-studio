@@ -1007,6 +1007,43 @@ pub fn factory_sound_families() -> &'static [SoundFamily] {
                 ],
             ),
             family(
+                Physical::new(Model::ConcertPercussion),
+                &[
+                    ("Concert percussion", &[]),
+                    (
+                        "Dry concert percussion",
+                        &[("damping", 0.35), ("level", -8.7)],
+                    ),
+                    (
+                        "Dry field band",
+                        &[
+                            ("damping", 0.3),
+                            ("field_tune", 7.0),
+                            ("hardness", 0.6),
+                            ("level", -10.2),
+                        ],
+                    ),
+                    (
+                        "Soft mallets",
+                        &[("hardness", 0.25), ("bloom", 0.4), ("level", -11.5)],
+                    ),
+                    (
+                        "Grand finale",
+                        &[("tam_tam", 1.0), ("bloom", 0.6), ("hardness", 0.65)],
+                    ),
+                    (
+                        "Latin timbales",
+                        &[
+                            ("timbale_tune", 2.0),
+                            ("hardness", 0.65),
+                            ("damping", 0.1),
+                            ("level", -11.0),
+                        ],
+                    ),
+                    ("Low hand drum", &[("djembe_tune", -3.0)]),
+                ],
+            ),
+            family(
                 Physical::new(Model::Brass),
                 &[
                     ("Trumpet", &[]),
@@ -1408,6 +1445,17 @@ pub(crate) fn factory_sound_tags(name: &str) -> &'static str {
         "Trumpet falls" => "trumpet brass jazz big band fall pop",
         "Trumpet doits" => "trumpet brass jazz big band doit",
         "Trumpet shakes" => "trumpet brass jazz big band shake",
+        "Concert percussion" => {
+            "orchestra percussion tam-tam gong field drum tenor drum timbales djembe temple block finger cymbals anvil whip slapstick ratchet guiro vibraslap"
+        }
+        "Dry concert percussion" => {
+            "orchestra percussion tam-tam gong field drum tenor drum timbales djembe temple block finger cymbals anvil whip slapstick ratchet guiro vibraslap dry"
+        }
+        "Dry field band" => "percussion field drum march marching military snare dry",
+        "Soft mallets" => "percussion soft mallets orchestra tam-tam tenor drum swell",
+        "Grand finale" => "percussion orchestra tam-tam gong climax cinematic epic",
+        "Latin timbales" => "percussion latin timbales salsa cascara guiro vibraslap",
+        "Low hand drum" => "percussion djembe hand drum african low",
         _ => "",
     }
 }

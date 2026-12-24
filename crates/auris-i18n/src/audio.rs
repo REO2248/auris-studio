@@ -453,6 +453,14 @@ const PLUGIN_NAMES: &[(&str, &str)] = &[
     ("Trumpet falls", "トランペット・フォール"),
     ("Trumpet doits", "トランペット・ドイト"),
     ("Trumpet shakes", "トランペット・シェイク"),
+    ("Physical Concert Percussion", "コンサート打楽器キット"),
+    ("Concert percussion", "コンサート打楽器"),
+    ("Dry concert percussion", "ドライなコンサート打楽器"),
+    ("Dry field band", "ドライ・フィールドバンド"),
+    ("Soft mallets", "ソフトマレット"),
+    ("Grand finale", "グランドフィナーレ"),
+    ("Latin timbales", "ラテン・ティンバレス"),
+    ("Low hand drum", "ロー・ハンドドラム"),
 ];
 
 /// Japanese versions of the one-line descriptions shown in the plugin browser.
@@ -861,6 +869,10 @@ const PLUGIN_DESCRIPTIONS: &[(&str, &str)] = &[
         "Taiko, melodic tom, synth drum, agogo, woodblock: tuned drums and blocks, struck",
         "長胴太鼓・メロディックタム・シンセドラム・アゴゴ・ウッドブロック。音程を持つ膜と胴・ブロックの打奏とロール",
     ),
+    (
+        "Tam-tam, field and tenor drum, timbales, djembe, temple blocks, anvil and more: a pad each",
+        "タムタム、フィールドドラム、テナードラム、ティンバレス、ジャンベ、テンプルブロック、アンビルなどをパッドごとに並べた打楽器キット",
+    ),
 ];
 
 /// Japanese names for parameters. Shared across plugins on purpose — see the module note.
@@ -1160,6 +1172,16 @@ const PARAMETERS: &[(&str, &str)] = &[
     ("Pickup Bass", "ピックアップ低音"),
     ("Pickup Treble", "ピックアップ高音"),
     ("Mute Opening", "ミュートの開き"),
+    ("Beater Hardness", "ビーターの硬さ"),
+    ("Tam-tam Size", "タムタムの大きさ"),
+    ("Bloom", "ブルーム"),
+    ("Field Drum Tuning", "フィールドドラムの調律"),
+    ("Field Drum Wires", "フィールドドラムの響き線"),
+    ("Tenor Drum Tuning", "テナードラムの調律"),
+    ("Timbale Tuning", "ティンバレスの調律"),
+    ("Djembe Tuning", "ジャンベの調律"),
+    ("Wood Tuning", "木の打楽器の音程"),
+    ("Metal Tuning", "金属の打楽器の音程"),
 ];
 
 /// The short names the progression pickers show, keyed on the catalogue's own name.
@@ -1542,6 +1564,9 @@ const CHOICES: &[(&str, &str)] = &[
     ("Fall", "フォール"),
     ("Doit", "ドイト"),
     ("Shake", "シェイク"),
+    ("On", "オン"),
+    ("Medium", "ミディアム"),
+    ("Large", "ラージ"),
 ];
 
 const PARAMETER_DESCRIPTIONS: &[(&str, &str)] = &[

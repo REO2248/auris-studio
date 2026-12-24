@@ -254,6 +254,7 @@ fn every_physical_model_shows_its_bodies_in_every_direction(cx: &mut gpui::TestA
         ("auris.physical.sitar", false),
         ("auris.physical.timpani", false),
         ("auris.physical.taiko", false),
+        ("auris.physical.concert_percussion", true),
         ("auris.physical.electric_piano", false),
         ("auris.physical.organ", true),
         ("auris.physical.choir", true),
