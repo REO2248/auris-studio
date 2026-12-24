@@ -24,7 +24,7 @@ const FADE: f32 = 0.002;
 /// Seconds in which the seat follows the width control.
 const GLIDE: f32 = 0.010;
 /// Size of the picture against full scale.
-const DISPLAY: f32 = 3.0;
+const DISPLAY: f32 = 1.3;
 /// Modes that take impulses directly; the bodies that are scraped or rattled have no more.
 pub(super) const RUNG: usize = 8;
 

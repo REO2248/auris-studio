@@ -346,6 +346,42 @@ fn every_pad_has_a_named_lane_and_every_role_a_pad() {
     assert_eq!(map.voices, ROLES.into_iter().collect());
 }
 
+/// The window draws a kit's modes at one scale, the other models' own.
+#[test]
+fn every_pad_draws_within_the_picture() {
+    let mut wrong = Vec::new();
+    for pad in PARTS.iter().flat_map(|part| part.pads) {
+        let mut rig = Rig::new(
+            Box::new(crate::Physical::new(Model::ConcertPercussion)),
+            RATE,
+            256,
+            2,
+        );
+        let monitor = rig.instrument.motion_monitor().unwrap();
+        monitor.watch(true);
+        let mut partial = 0.0_f32;
+        for block in 0..12 {
+            let stroke = [NoteEvent::note_on(0, pad.key, 0.8)];
+            rig.render(2_400, if block == 0 { &stroke } else { &[] });
+            let frame = monitor.read().unwrap();
+            let partials = frame.voices[0].partials.iter();
+            partial = partials.fold(partial, |most, size| most.max(size.abs()));
+        }
+        println!("{:3} {:20} {partial:.4}", pad.key, pad.name);
+        // What sounds under these three is no mode of the drawn body: a drum's shell, the air
+        // between two boards, and a hand laid on a tam-tam that hangs still.
+        let least = if [28, 95, 101].contains(&pad.key) {
+            0.0
+        } else {
+            0.002
+        };
+        if !(least..0.1).contains(&partial) {
+            wrong.push((pad.name, partial));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
 /// The rule of [`super`]: every body as loud as a djembe tone, or four decibels louder.
 #[test]
 fn the_pads_are_balanced() {

@@ -98,7 +98,7 @@ trait Body: Send {
 fn draw(picture: &mut MotionVoice, place: impl Fn(f32, f32) -> f32, swing: impl Fn(usize) -> f32) {
     /// Brings a millimetre, and a tenth of a joule, to the size of the other models' pictures.
     const METRES: f32 = 200.0;
-    const ROOT_JOULES: f32 = 1.0;
+    const ROOT_JOULES: f32 = 0.45;
     let side = (picture.points.len() as f32).sqrt().round();
     for (at, point) in picture.points.iter_mut().enumerate() {
         let across = |cell: f32| (cell + 0.5) / side * 2.0 - 1.0;
