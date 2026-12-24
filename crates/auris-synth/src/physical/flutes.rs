@@ -46,6 +46,7 @@ const INSTRUMENTS: &[std::borrow::Cow<'static, str>] = &[
     std::borrow::Cow::Borrowed("Whistle"),
     std::borrow::Cow::Borrowed("Flute"),
     std::borrow::Cow::Borrowed("Piccolo"),
+    std::borrow::Cow::Borrowed("Alto Flute"),
 ];
 
 const LOWEST_HZ: f32 = 20.0;
@@ -109,6 +110,19 @@ impl Pipe {
                 register_hz: if instrument == 1 { 523.0 } else { 1_046.0 },
                 litres: if instrument == 1 { 1.0 } else { 0.7 },
             },
+            // An alto flute, a fourth under the flute: fitted to the Iowa MIS one as the flute is.
+            3 => Self {
+                offset: 0.213,
+                corner_hz: 2_050.0,
+                corner_law: -0.08,
+                jet_corner: 2.5,
+                over: 1.04,
+                over_law: 1.47,
+                breathy: 0.7,
+                level: 1.96,
+                register_hz: 392.0,
+                litres: 1.3,
+            },
             _ => Self {
                 offset: 0.0,
                 corner_hz: 4_500.0,
@@ -161,7 +175,7 @@ pub(super) fn descriptors() -> Vec<ParamDescriptor> {
         ParamDescriptor::toggle(P_LEGATO, "legato", "Legato", true),
         ParamDescriptor::new(P_TECHNIQUE, "technique", "Technique", 0.0, 1.0, 0.0)
             .with_choices(super::TONGUINGS),
-        ParamDescriptor::new(P_INSTRUMENT, "instrument", "Instrument", 0.0, 2.0, 0.0)
+        ParamDescriptor::new(P_INSTRUMENT, "instrument", "Instrument", 0.0, 3.0, 0.0)
             .with_choices(INSTRUMENTS),
         lungs::breathing(P_BREATHING, false),
         lungs::capacity(P_LUNGS),
@@ -518,7 +532,7 @@ impl Flutes {
             (1.0 - voice.breath / breath.max(0.001)).clamp(0.0, 1.0)
         };
         let scoop = match settings.instrument {
-            1 => 18.0,
+            1 | 3 => 18.0,
             2 => 10.0,
             _ => 12.0,
         };
@@ -551,14 +565,19 @@ impl Flutes {
         let edge = 1.2 * settings.jet;
         let offset = edge + pipe.offset;
         let (offset, spread, drive) = match settings.instrument {
-            1 => {
+            1 | 3 => {
                 // Iowa MIS non-vibrato flute: the low octave carries a strong
                 // second partial. High notes thin out except under hard blowing.
                 let high = ((voice.pitch - 68.0) / 16.0).clamp(0.0, 1.0);
                 let force = (breath * 2.0).min(1.0);
                 // Shape the radiated wave outside the feedback loop so the
                 // octave can ring without forcing a register jump.
-                let boost = (1.0 - high) * (2.0 + 8.0 * force);
+                let mut boost = (1.0 - high) * (2.0 + 8.0 * force);
+                if settings.instrument == 3 {
+                    // Under G4 a soft alto flute has next to no octave.
+                    let low = ((68.0 - voice.pitch) / 2.0).clamp(0.0, 1.0);
+                    boost += low * (-39.0 + 50.0 * force).clamp(-19.0, -6.0);
+                }
                 voice.octave.set_coefficients(BiquadCoefficients::peaking(
                     f64::from(rate),
                     2.0 * fundamental,
@@ -605,7 +624,14 @@ impl Flutes {
         // A tongued start: the first moments of a note are blown harder, which is the chiff.
         let chiff = 1.0 + 1.2 * (-seconds / 0.03).exp();
         let steady_air = if whistle { 0.0585 } else { 0.045 };
-        let over_factor = ((pipe.over + pipe.over_law * drive * breath * breath)
+        // The jet is driven by the breath there is, which falls later than the breath asked for:
+        // a slur to a softer note would click otherwise.
+        let blown = if settings.instrument == 3 && !start {
+            voice.breath.max(breath)
+        } else {
+            breath
+        };
+        let over_factor = ((pipe.over + pipe.over_law * drive * blown * blown)
             * (1.0 - FLUTTER_UNDER * (1.0 - roll) / FLUTTER))
             .max(1.015);
         voice.wind = Wind {
@@ -681,7 +707,7 @@ impl Engine for Flutes {
     }
 
     fn configure(&mut self, params: &ParamBank) {
-        let instrument = params.at(P_INSTRUMENT).round().clamp(0.0, 2.0) as usize;
+        let instrument = params.at(P_INSTRUMENT).round().clamp(0.0, 3.0) as usize;
         if self.settings.instrument != instrument {
             for voice in &mut self.voices {
                 voice.octave = Biquad::default();
@@ -819,7 +845,11 @@ impl Engine for Flutes {
             let target = voice.pan * width;
             // The change from one internal sample to the next is twice as large at twice the
             // rate's half: the same air, measured over half the time.
-            let scale = DRIVE * voice.oversampling as f32;
+            let scale = if self.settings.instrument == 3 && self.rate >= 88_200.0 {
+                DRIVE * self.rate / 48_000.0
+            } else {
+                DRIVE * voice.oversampling as f32
+            };
             for (to_mid, to_side) in mid.iter_mut().zip(side.iter_mut()).take(frames) {
                 let heard = if voice.oversampling == 2 {
                     let first = voice.step();
@@ -828,7 +858,7 @@ impl Engine for Flutes {
                 } else {
                     voice.step()
                 };
-                let heard = if self.settings.instrument == 1 {
+                let heard = if matches!(self.settings.instrument, 1 | 3) {
                     voice.octave.process_sample(heard)
                 } else {
                     heard
