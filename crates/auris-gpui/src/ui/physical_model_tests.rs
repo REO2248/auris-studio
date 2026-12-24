@@ -159,34 +159,41 @@ fn every_model_is_played_the_way_the_instrument_is() {
 
 #[test]
 fn drum_preview_covers_the_kit() {
+    let kit = "auris.synth.drumkit";
+    let keys = pad_keys(kit);
     let mut pitch = 36;
     let mut pitches = Vec::new();
     for _ in 0..12 {
         pitches.push(pitch);
-        pitch = next_drum_preview(pitch, true, false);
+        pitch = next_drum_preview(pitch, true, &keys);
     }
     assert_eq!(pitch, 36);
-    assert_eq!(next_drum_preview(36, false, false), 50);
+    assert_eq!(next_drum_preview(36, false, &keys), 50);
     assert!(pitches.contains(&51) && pitches.contains(&46));
-    assert_eq!(drum_name(38, false, Language::Japanese), "スネア");
+    assert_eq!(drum_name(kit, 38, Language::Japanese), "スネア");
 }
 
 #[test]
 fn an_electronic_kit_previews_and_names_its_own_pads() {
+    let kit = "auris.synth.electro_kit";
+    let keys = pad_keys(kit);
     let mut pitch = 36;
     let mut pitches = Vec::new();
     for _ in 0..13 {
         pitches.push(pitch);
-        pitch = next_drum_preview(pitch, true, true);
+        pitch = next_drum_preview(pitch, true, &keys);
     }
     assert_eq!(pitch, 36);
     for pad in [35, 37, 39, 56] {
         assert!(pitches.contains(&pad), "{pad} is previewed");
     }
-    assert_eq!(drum_name(39, true, Language::English), "Clap");
-    assert_eq!(drum_name(56, true, Language::Japanese), "カウベル");
+    assert_eq!(drum_name(kit, 39, Language::English), "Clap");
+    assert_eq!(drum_name(kit, 56, Language::Japanese), "カウベル");
     // The modelled kit has no clap of its own: 39 is its snare's neighbour.
-    assert_eq!(drum_name(39, false, Language::English), "Snare");
+    assert_eq!(
+        drum_name("auris.synth.drumkit", 39, Language::English),
+        "Snare"
+    );
     assert_eq!(Gesture::of("auris.synth.trap_kit"), Gesture::Strike);
     assert_eq!(Gesture::of("auris.synth.boom_bass"), Gesture::Key);
     assert_eq!(

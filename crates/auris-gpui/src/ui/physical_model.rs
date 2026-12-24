@@ -30,7 +30,7 @@ use atelier::{
     StatusDot, TextColor, TextSize,
 };
 use auris_i18n::{Key, Language, messages};
-use auris_session::{MotionFrame, MotionGeometry, MotionVoice, prelude::*};
+use auris_session::{MotionFrame, MotionGeometry, MotionVoice, kit_pads, prelude::*};
 use gpui::{
     AnyElement, Bounds, Context, DispatchPhase, Hsla, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, Point, canvas, div, prelude::*, px,
@@ -333,8 +333,14 @@ impl AurisApp {
                 if is_boom(id) {
                     // A kick bass is auditioned where it is played, two octaves down.
                     self.physical_view.pitch = 36;
-                } else if drums != self.physical_view.drum_preview {
-                    self.physical_view.pitch = if drums { 36 } else { 60 };
+                } else if drums {
+                    let keys = pad_keys(id);
+                    if !self.physical_view.drum_preview || !keys.contains(&self.physical_view.pitch)
+                    {
+                        self.physical_view.pitch = keys[0];
+                    }
+                } else if self.physical_view.drum_preview {
+                    self.physical_view.pitch = 60;
                 }
                 self.physical_view.drum_preview = drums;
             }
@@ -377,15 +383,16 @@ impl AurisApp {
     fn transpose_physical_preview(&mut self, delta: i16, cx: &mut Context<Self>) {
         let playing = self.physical_view.playing;
         self.release_physical_preview();
-        let electro = self
+        let pads = self
             .physical_view
             .source
             .as_ref()
-            .is_some_and(|(_, id)| is_electro_kit(id));
-        self.physical_view.pitch = if self.physical_view.drum_preview {
-            next_drum_preview(self.physical_view.pitch, delta > 0, electro)
-        } else {
-            (i16::from(self.physical_view.pitch) + delta).clamp(24, 96) as u8
+            .map(|(_, id)| pad_keys(id));
+        self.physical_view.pitch = match pads {
+            Some(keys) if self.physical_view.drum_preview => {
+                next_drum_preview(self.physical_view.pitch, delta > 0, &keys)
+            }
+            _ => (i16::from(self.physical_view.pitch) + delta).clamp(24, 96) as u8,
         };
         if playing {
             self.toggle_physical_preview(cx);
@@ -726,7 +733,7 @@ impl AurisApp {
             );
         }
         let note = if pads {
-            drum_name(self.physical_view.pitch, !drums, language).to_owned()
+            drum_name(&id, self.physical_view.pitch, language).to_owned()
         } else {
             midi_name(i32::from(self.physical_view.pitch))
         };
@@ -952,8 +959,12 @@ impl AurisApp {
             let (label, state) = match shown {
                 Some(voice) => (
                     if bodies.pads {
-                        drum_name(voice.pitch.round() as u8, !bodies.drums, bodies.language)
-                            .to_owned()
+                        drum_name(
+                            &bodies.instrument,
+                            voice.pitch.round() as u8,
+                            bodies.language,
+                        )
+                        .to_owned()
                     } else {
                         let cents = (voice.pitch - voice.pitch.round()) * 100.;
                         let name = midi_name(voice.pitch.round().clamp(0., 127.) as i32);
@@ -972,7 +983,8 @@ impl AurisApp {
                 ),
                 None if lane == 0 => (
                     if bodies.pads {
-                        drum_name(bodies.resting_pitch, !bodies.drums, bodies.language).to_owned()
+                        drum_name(&bodies.instrument, bodies.resting_pitch, bodies.language)
+                            .to_owned()
                     } else {
                         midi_name(i32::from(bodies.resting_pitch))
                     },
@@ -1453,7 +1465,7 @@ fn is_drum_model(id: &str) -> bool {
     matches!(
         id,
         "auris.synth.drumkit" | "auris.synth.percussion" | "auris.synth.botanical_kit"
-    )
+    ) || !kit_pads(id).is_empty()
 }
 
 /// Whether `id` is played by pad rather than by note: the modelled kit or an electronic one.
@@ -1474,11 +1486,8 @@ fn resting_geometry(id: &str, observed: MotionGeometry) -> MotionGeometry {
         | "auris.physical.ocarina"
         | "auris.physical.brass" => MotionGeometry::Bore,
         "auris.physical.choir" => MotionGeometry::Tract,
-        "auris.synth.drumkit"
-        | "auris.synth.percussion"
-        | "auris.synth.botanical_kit"
-        | "auris.physical.timpani"
-        | "auris.physical.taiko" => MotionGeometry::Membrane,
+        "auris.physical.timpani" | "auris.physical.taiko" => MotionGeometry::Membrane,
+        id if is_drum_model(id) => MotionGeometry::Membrane,
         id if is_oscillator_model(id) => MotionGeometry::Oscillator,
         id if id.starts_with("auris.physical.") => MotionGeometry::String,
         _ => observed,
@@ -1529,11 +1538,28 @@ pub(crate) fn model_thumbnail(
     .plot(0, loudest, geometry, &theme)
 }
 
-fn next_drum_preview(pitch: u8, forward: bool, electro: bool) -> u8 {
+/// The keys a kit's preview steps through, its kick first.
+fn pad_keys(id: &str) -> Vec<u8> {
     const KEYS: [u8; 12] = [36, 38, 42, 46, 49, 51, 41, 43, 45, 47, 48, 50];
     // The electronic kits have a boom kick, a clap, a rim and a cowbell as well.
     const ELECTRO_KEYS: [u8; 13] = [36, 35, 38, 39, 37, 42, 46, 49, 51, 56, 41, 45, 50];
-    let keys: &[u8] = if electro { &ELECTRO_KEYS } else { &KEYS };
+    let pads = kit_pads(id);
+    if !pads.is_empty() {
+        let kick = pads
+            .iter()
+            .position(|pad| pad.roles.contains(&DrumRole::Kick))
+            .unwrap_or(0);
+        let mut keys: Vec<u8> = pads.iter().map(|pad| pad.note).collect();
+        keys.rotate_left(kick);
+        keys
+    } else if is_electro_kit(id) {
+        ELECTRO_KEYS.to_vec()
+    } else {
+        KEYS.to_vec()
+    }
+}
+
+fn next_drum_preview(pitch: u8, forward: bool, keys: &[u8]) -> u8 {
     let current = keys.iter().position(|key| *key == pitch).unwrap_or(0);
     keys[(current + if forward { 1 } else { keys.len() - 1 }) % keys.len()]
 }
@@ -1546,9 +1572,14 @@ fn drum_geometry(pitch: u8) -> MotionGeometry {
     }
 }
 
-/// What a kit's key strikes. The electronic kits give some keys a pad of their own that the
-/// modelled kit plays as a neighbour.
-fn drum_name(pitch: u8, electro: bool, language: Language) -> &'static str {
+/// What a kit's key strikes: the name its own map gives the pad, or for a drum set the piece.
+/// The electronic kits give some keys a pad of their own that the modelled kit plays as a
+/// neighbour.
+fn drum_name(id: &str, pitch: u8, language: Language) -> &'static str {
+    if let Some(pad) = kit_pads(id).iter().find(|pad| pad.note == pitch) {
+        return &pad.name;
+    }
+    let electro = is_electro_kit(id);
     let key = match pitch {
         35 if electro => Key::DrumBoomKick,
         37 if electro => Key::DrumRim,

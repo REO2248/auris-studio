@@ -15,6 +15,8 @@ pub(super) enum Kind {
     Timpani,
     Kit,
     Pads,
+    /// A percussion kit that is no drum set: a grid of the pads its own map names.
+    Lanes(&'static [DrumLane]),
     Wind(BoreEnd),
     Choir,
     Synth(u8),
@@ -55,6 +57,7 @@ impl Kind {
             | "auris.physical.ocarina" => Wind(BoreEnd::Fipple),
             "auris.physical.brass" => Wind(BoreEnd::Bell),
             "auris.physical.choir" => Choir,
+            id if !kit_pads(id).is_empty() => Lanes(kit_pads(id)),
             id if is_drum_model(id) => Kit,
             id if is_electro_kit(id) => Pads,
             id if is_oscillator_model(id) => Synth(if id.contains("_bass") { 36 } else { 60 }),
@@ -93,6 +96,22 @@ impl Kind {
             Dulcimer => (43, 37),
             _ => (48, 37),
         }
+    }
+    /// The keys of a kit's pads, in the order they are drawn.
+    fn pads(self) -> Vec<u8> {
+        match self {
+            Kit => DRUMS.to_vec(),
+            Pads => PADS.to_vec(),
+            Lanes(pads) => pads.iter().map(|pad| pad.note).collect(),
+            _ => Vec::new(),
+        }
+    }
+    /// How many columns a grid of pads stands in, and how far apart they are across and down.
+    fn grid(self) -> (usize, [f32; 2]) {
+        let count = self.pads().len().max(1);
+        let columns = (1..).find(|n| n * (n - 1).max(1) >= count).unwrap_or(1);
+        let rows = count.div_ceil(columns);
+        (columns, [976. / columns as f32, 420. / rows as f32])
     }
     fn hit(self, x: f32, y: f32, selected: u8, shift: i8) -> Option<Touch> {
         let mut t = Touch {
@@ -152,17 +171,18 @@ impl Kind {
                 t.pitch = DRUMS[i];
                 t.at = d;
             }
-            Pads => {
+            Pads | Lanes(_) => {
                 if !(12. ..988.).contains(&x) || !(10. ..430.).contains(&y) {
                     return None;
                 }
-                let u = (x - 12.) / 244.;
-                let v = (y - 10.) / 140.;
+                let (columns, [width, height]) = self.grid();
+                let u = (x - 12.) / width;
+                let v = (y - 10.) / height;
                 if u.fract() > 0.96 || v.fract() > 0.94 {
                     return None;
                 }
-                t.lane = u as usize + 4 * v as usize;
-                t.pitch = PADS[t.lane];
+                t.lane = u as usize + columns * v as usize;
+                t.pitch = *self.pads().get(t.lane)?;
                 t.at = v.fract();
             }
             _ if y >= 290. => {
@@ -360,7 +380,7 @@ pub(super) fn view(
         touch: view.touch,
         cycle,
         language,
-        surface: (!matches!(kind, Synth(_) | Choir | Pads | Kit))
+        surface: (!matches!(kind, Synth(_) | Choir | Pads | Lanes(_) | Kit))
             .then(|| Surface::new(view, &frame, kind.aspect())),
         effects: !view.effects_disabled,
     };
@@ -465,7 +485,7 @@ impl Picture {
         paint::clipped(w, b, |w| match self.kind {
             Bass | Violin => d.strings(w, cx),
             Harp | Mallet | Dulcimer => d.courses(w, cx),
-            Kit | Pads => d.kit(w, cx),
+            Kit | Pads | Lanes(_) => d.kit(w, cx),
             _ => {
                 d.solo(w);
                 d.keys(w, cx);
@@ -714,23 +734,38 @@ impl Drawing<'_> {
     }
     fn kit(&self, w: &mut Window, cx: &mut App) {
         let c = &self.p.theme.atelier.colors;
-        let pads = self.p.kind == Pads;
-        for (i, &pitch) in (if pads { &PADS } else { &DRUMS }).iter().enumerate() {
+        let kind = self.p.kind;
+        let (columns, [across, down]) = kind.grid();
+        for (i, pitch) in kind.pads().into_iter().enumerate() {
             let voice = self.voice(pitch);
             let ink = self.color(pitch);
             let active = self.lit(pitch);
-            let name = drum_name(pitch, pads, self.p.language);
-            if pads {
-                let x = 12. + 244. * (i % 4) as f32;
-                let y = 10. + 140. * (i / 4) as f32;
+            let name = match kind {
+                Lanes(pads) => &pads[i].name,
+                Pads => drum_name("auris.synth.electro_kit", pitch, self.p.language),
+                _ => drum_name("auris.synth.drumkit", pitch, self.p.language),
+            };
+            if kind != Kit {
+                let x = 12. + across * (i % columns) as f32;
+                let y = 10. + down * (i / columns) as f32;
                 self.fill(
                     w,
-                    [x, y, 234., 131.],
+                    [x, y, across - 10., down - 9.],
                     13.,
                     if active { ink } else { c.grid },
                 );
-                self.fill(w, [x + 3., y + 3., 228., 125.], 11., c.sunken);
+                self.fill(w, [x + 3., y + 3., across - 16., down - 15.], 11., c.sunken);
                 self.fill(w, [x + 14., y + 13., 35., 6.], 3., ink);
+                if matches!(kind, Lanes(_)) {
+                    let radius = (across.min(down) - 15.) / 2.;
+                    self.head(w, x + across / 2., y + down / 2., radius, voice, ink);
+                    // Some names are longer than a pad; the audition row below has them whole.
+                    let inside = self.rect(x + 3., y + 3., across - 16., down - 15.);
+                    paint::clipped(w, inside, |w| {
+                        self.label(w, cx, (x + 10., y + down - 38.), name.to_owned(), c.text);
+                    });
+                    continue;
+                }
                 self.label(w, cx, (x + 14., y + 92.), name.to_owned(), c.text);
                 let values = voice.map(|v| v.points.as_slice()).unwrap_or(if i == 0 {
                     self.p.cycle.as_slice()
@@ -1052,6 +1087,23 @@ mod tests {
                 .pitch,
                 PADS[i]
             );
+        }
+    }
+    #[test]
+    fn a_grid_has_a_pad_for_every_lane_and_none_past_the_last() {
+        let lanes = &*Box::leak(DrumMap::general_midi().lanes.into_boxed_slice());
+        for count in [1, 2, 5, 12, 31, lanes.len()] {
+            let kind = Lanes(&lanes[..count]);
+            let (columns, [across, down]) = kind.grid();
+            let hit = |i: usize| {
+                let x = 12. + across * ((i % columns) as f32 + 0.5);
+                let y = 10. + down * ((i / columns) as f32 + 0.5);
+                kind.hit(x, y, 36, 0).map(|touch| (touch.lane, touch.pitch))
+            };
+            for (i, lane) in lanes[..count].iter().enumerate() {
+                assert_eq!(hit(i), Some((i, lane.note)), "{count} pads");
+            }
+            assert_eq!(hit(count), None, "{count} pads");
         }
     }
     #[test]
