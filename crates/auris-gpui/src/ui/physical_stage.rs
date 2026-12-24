@@ -201,8 +201,7 @@ impl Exciter {
             | "auris.physical.handpan"
             | "auris.physical.harpsichord"
             | "auris.physical.timpani"
-            | "auris.physical.taiko"
-            | "auris.physical.concert_percussion" => Some(Self::Mallet),
+            | "auris.physical.taiko" => Some(Self::Mallet),
             "auris.physical.violin" | "auris.physical.erhu" => Some(Self::Bow),
             "auris.physical.clarinet" | "auris.physical.saxophone" | "auris.physical.bagpipe" => {
                 Some(Self::Reed)
@@ -616,7 +615,8 @@ mod tests {
             ("auris.physical.tin_whistle", Some(Exciter::Jet)),
             ("auris.physical.brass", Some(Exciter::Lips)),
             ("auris.physical.timpani", Some(Exciter::Mallet)),
-            ("auris.physical.concert_percussion", Some(Exciter::Mallet)),
+            // Its pads and the modes under them are its picture, as for the other kits.
+            ("auris.physical.concert_percussion", None),
             ("auris.physical.harp", None),
             ("auris.physical.koto", None),
             ("auris.physical.guitar", None),

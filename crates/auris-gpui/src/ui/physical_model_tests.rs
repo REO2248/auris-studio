@@ -744,7 +744,7 @@ fn physical_editor_supports_preview_freeze_parameter_undo_and_escape(
             .session
             .instrument_descriptors(track)
             .iter()
-            .find(|d| d.key == "bow_response")
+            .find(|d| d.key == "finger_noise")
             .unwrap()
             .clone();
         let target = ParamTarget::Instrument {
