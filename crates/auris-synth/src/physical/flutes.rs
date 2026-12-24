@@ -46,6 +46,7 @@ const INSTRUMENTS: &[std::borrow::Cow<'static, str>] = &[
     std::borrow::Cow::Borrowed("Whistle"),
     std::borrow::Cow::Borrowed("Flute"),
     std::borrow::Cow::Borrowed("Piccolo"),
+    std::borrow::Cow::Borrowed("Alto Flute"),
 ];
 
 const LOWEST_HZ: f32 = 20.0;
@@ -109,6 +110,19 @@ impl Pipe {
                 register_hz: if instrument == 1 { 523.0 } else { 1_046.0 },
                 litres: if instrument == 1 { 1.0 } else { 0.7 },
             },
+            // An alto flute, a fourth under the flute: fitted to the Iowa MIS one as the flute is.
+            3 => Self {
+                offset: 0.213,
+                corner_hz: 2_050.0,
+                corner_law: -0.08,
+                jet_corner: 2.5,
+                over: 1.04,
+                over_law: 1.47,
+                breathy: 0.7,
+                level: 1.96,
+                register_hz: 392.0,
+                litres: 1.3,
+            },
             _ => Self {
                 offset: 0.0,
                 corner_hz: 4_500.0,
@@ -161,7 +175,7 @@ pub(super) fn descriptors() -> Vec<ParamDescriptor> {
         ParamDescriptor::toggle(P_LEGATO, "legato", "Legato", true),
         ParamDescriptor::new(P_TECHNIQUE, "technique", "Technique", 0.0, 1.0, 0.0)
             .with_choices(super::TONGUINGS),
-        ParamDescriptor::new(P_INSTRUMENT, "instrument", "Instrument", 0.0, 2.0, 0.0)
+        ParamDescriptor::new(P_INSTRUMENT, "instrument", "Instrument", 0.0, 3.0, 0.0)
             .with_choices(INSTRUMENTS),
         lungs::breathing(P_BREATHING, false),
         lungs::capacity(P_LUNGS),
@@ -518,7 +532,7 @@ impl Flutes {
             (1.0 - voice.breath / breath.max(0.001)).clamp(0.0, 1.0)
         };
         let scoop = match settings.instrument {
-            1 => 18.0,
+            1 | 3 => 18.0,
             2 => 10.0,
             _ => 12.0,
         };
@@ -551,14 +565,19 @@ impl Flutes {
         let edge = 1.2 * settings.jet;
         let offset = edge + pipe.offset;
         let (offset, spread, drive) = match settings.instrument {
-            1 => {
+            1 | 3 => {
                 // Iowa MIS non-vibrato flute: the low octave carries a strong
                 // second partial. High notes thin out except under hard blowing.
                 let high = ((voice.pitch - 68.0) / 16.0).clamp(0.0, 1.0);
                 let force = (breath * 2.0).min(1.0);
                 // Shape the radiated wave outside the feedback loop so the
                 // octave can ring without forcing a register jump.
-                let boost = (1.0 - high) * (2.0 + 8.0 * force);
+                let mut boost = (1.0 - high) * (2.0 + 8.0 * force);
+                if settings.instrument == 3 {
+                    // Under G4 a soft alto flute has next to no octave.
+                    let low = ((68.0 - voice.pitch) / 2.0).clamp(0.0, 1.0);
+                    boost += low * (-39.0 + 50.0 * force).clamp(-19.0, -6.0);
+                }
                 voice.octave.set_coefficients(BiquadCoefficients::peaking(
                     f64::from(rate),
                     2.0 * fundamental,
@@ -605,7 +624,14 @@ impl Flutes {
         // A tongued start: the first moments of a note are blown harder, which is the chiff.
         let chiff = 1.0 + 1.2 * (-seconds / 0.03).exp();
         let steady_air = if whistle { 0.0585 } else { 0.045 };
-        let over_factor = ((pipe.over + pipe.over_law * drive * breath * breath)
+        // The jet is driven by the breath there is, which falls later than the breath asked for:
+        // a slur to a softer note would click otherwise.
+        let blown = if settings.instrument == 3 && !start {
+            voice.breath.max(breath)
+        } else {
+            breath
+        };
+        let over_factor = ((pipe.over + pipe.over_law * drive * blown * blown)
             * (1.0 - FLUTTER_UNDER * (1.0 - roll) / FLUTTER))
             .max(1.015);
         voice.wind = Wind {
@@ -681,7 +707,7 @@ impl Engine for Flutes {
     }
 
     fn configure(&mut self, params: &ParamBank) {
-        let instrument = params.at(P_INSTRUMENT).round().clamp(0.0, 2.0) as usize;
+        let instrument = params.at(P_INSTRUMENT).round().clamp(0.0, 3.0) as usize;
         if self.settings.instrument != instrument {
             for voice in &mut self.voices {
                 voice.octave = Biquad::default();
@@ -819,7 +845,11 @@ impl Engine for Flutes {
             let target = voice.pan * width;
             // The change from one internal sample to the next is twice as large at twice the
             // rate's half: the same air, measured over half the time.
-            let scale = DRIVE * voice.oversampling as f32;
+            let scale = if self.settings.instrument == 3 && self.rate >= 88_200.0 {
+                DRIVE * self.rate / 48_000.0
+            } else {
+                DRIVE * voice.oversampling as f32
+            };
             for (to_mid, to_side) in mid.iter_mut().zip(side.iter_mut()).take(frames) {
                 let heard = if voice.oversampling == 2 {
                     let first = voice.step();
@@ -828,7 +858,7 @@ impl Engine for Flutes {
                 } else {
                     voice.step()
                 };
-                let heard = if self.settings.instrument == 1 {
+                let heard = if matches!(self.settings.instrument, 1 | 3) {
                     voice.octave.process_sample(heard)
                 } else {
                     heard
@@ -892,5 +922,174 @@ impl Engine for Flutes {
             |along| voice.pipe.read((delay * (1.0 - along)).max(2.0)) * DISPLAY,
             &mut picture.partials,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use auris_core::plugin::pitch_to_hz;
+    use auris_core::{AudioBuffer, NoteEvent, ProcessContext};
+
+    use super::super::{Model, Physical};
+    use crate::test_support::{Rig, count_allocations, goertzel, peak, peak_db, rms};
+
+    fn alto(rate: f64, block: usize) -> Rig {
+        let mut rig = Rig::new(Box::new(Physical::new(Model::TinWhistle)), rate, block, 2);
+        for (key, value) in [("instrument", 3.0), ("vibrato", 0.0), ("key_noise", 0.0)] {
+            rig.set_param(key, value);
+        }
+        rig
+    }
+
+    fn hz(pitch: u8) -> f64 {
+        f64::from(pitch_to_hz(f32::from(pitch)))
+    }
+
+    #[test]
+    fn an_alto_flute_plays_a_fourth_under_the_flute_and_its_octave_blooms_with_breath() {
+        let held = |pitch: u8, velocity: f32| {
+            alto(48_000.0, 256).render(72_000, &[NoteEvent::note_on(0, pitch, velocity)])[24_000..]
+                .to_vec()
+        };
+        for pitch in [55, 60, 67, 79, 91] {
+            for velocity in [0.05, 0.3, 0.65, 1.0] {
+                let audio = held(pitch, velocity);
+                let cents = (-60..=60)
+                    .map(|step| f64::from(step) * 0.25)
+                    .max_by(|a, b| {
+                        let at =
+                            |c: &f64| goertzel(&audio, 48_000.0, hz(pitch) * (c / 1200.0).exp2());
+                        at(a).total_cmp(&at(b))
+                    })
+                    .unwrap();
+                assert!(cents.abs() < 5.0, "{pitch} at {velocity}: {cents} cents");
+                assert!(peak_db(&audio) > -60.0, "{pitch} at {velocity} is silent");
+            }
+        }
+        // Iowa MIS, G4 to G5: the octave 10 dB down at pianissimo and 4 at fortissimo, give or
+        // take 6.
+        let octave = |velocity| {
+            let audio = held(72, velocity);
+            let at = |n: f64| goertzel(&audio, 48_000.0, n * hz(72));
+            20.0 * (at(2.0) / at(1.0)).log10()
+        };
+        let (soft, loud) = (octave(0.3), octave(1.0));
+        assert!(
+            (-16.0..-4.0).contains(&soft) && (-10.0..2.0).contains(&loud),
+            "{soft} {loud}"
+        );
+        assert!(loud > soft + 3.0, "{soft} {loud}");
+        // Under G4 it all but goes at pianissimo: 29 dB down, give or take 7.
+        let low = held(60, 0.3);
+        let at = |n: f64| goertzel(&low, 48_000.0, n * hz(60));
+        let dark = 20.0 * (at(2.0) / at(1.0)).log10();
+        assert!((-36.0..-22.0).contains(&dark), "{dark}");
+    }
+
+    #[test]
+    fn an_alto_flute_is_in_tune_and_as_loud_at_every_rate() {
+        for pitch in [55, 72, 91] {
+            let read = |rate: f64| {
+                let frames = (1.5 * rate) as usize;
+                let audio = alto(rate, 256).render(frames, &[NoteEvent::note_on(0, pitch, 0.65)]);
+                let held = &audio[frames / 3..];
+                let at = |c: &f64| goertzel(held, rate, hz(pitch) * (c / 1200.0).exp2());
+                let cents = (-60..=60)
+                    .map(|step| f64::from(step) * 0.25)
+                    .max_by(|a, b| at(a).total_cmp(&at(b)))
+                    .unwrap();
+                assert!(cents.abs() < 5.0, "{pitch} at {rate}: {cents} cents");
+                20.0 * rms(held).log10()
+            };
+            let level = read(48_000.0);
+            for rate in [44_100.0, 88_200.0, 96_000.0, 192_000.0] {
+                let other = read(rate);
+                assert!(
+                    (other - level).abs() < 1.0,
+                    "{pitch} at {rate}: {other} {level}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn an_alto_flute_slurred_to_a_whisper_does_not_click() {
+        for (pitch, phase) in [55, 62, 69]
+            .into_iter()
+            .flat_map(|pitch| (0..12).map(move |phase| (pitch, phase)))
+        {
+            for (from, to) in [(1.0, 0.3), (0.3, 1.0)] {
+                let at = 24_000 + (f64::from(phase) * 4_000.0 / hz(pitch)) as usize;
+                let audio = alto(48_000.0, 256).render(
+                    at + 24_000,
+                    &[
+                        NoteEvent::note_on(0, pitch, from),
+                        NoteEvent::note_on(at as u32, pitch + 2, to),
+                        NoteEvent::NoteOff {
+                            frame: at as u32 + 480,
+                            key: pitch,
+                        },
+                    ],
+                );
+                let settled = peak(&audio[at - 7_200..at]).max(peak(&audio[at + 16_800..]));
+                let burst = peak(&audio[at..at + 14_400]) / settled;
+                assert!(burst < 1.15, "{pitch}, {phase}: {burst}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_alto_flute_takes_no_memory_and_does_not_depend_on_the_block_size() {
+        let play = |block: usize| {
+            let mut rig = alto(48_000.0, block);
+            for key in ["technique", "breathing", "breath_noise", "key_noise"] {
+                rig.set_param(key, 1.0);
+            }
+            let off = |frame, key| NoteEvent::NoteOff { frame, key };
+            let events = [
+                NoteEvent::note_on(100, 55, 0.7),
+                NoteEvent::note_on(20_000, 62, 0.3),
+                off(21_000, 55),
+                off(50_000, 62),
+            ];
+            rig.render(60_000, &events)
+        };
+        let reference = play(1_024);
+        for block in [1, 64, 250] {
+            assert!(play(block) == reference, "{block}");
+        }
+        for rate in [44_100.0, 192_000.0] {
+            for (pressure, shape) in [(0.0, 1.0), (1.0, 0.0), (1.0, 1.0)] {
+                let mut rig = alto(rate, 256);
+                for (key, value) in [
+                    ("pressure", pressure),
+                    ("jet_shape", shape),
+                    ("breath_noise", 1.0),
+                    ("attack", 0.001),
+                    ("release", 0.01),
+                ] {
+                    rig.set_param(key, value);
+                }
+                for pitch in [55, 91] {
+                    let note = [NoteEvent::note_on(0, pitch, 1.0)];
+                    let audio = rig.render((0.4 * rate) as usize, &note);
+                    assert!(audio.iter().all(|sample| sample.is_finite()));
+                    assert!(peak(&audio) < 4.0, "{pitch} at {rate}: {}", peak(&audio));
+                }
+            }
+        }
+        let mut instrument = alto(48_000.0, 256).instrument;
+        instrument.set_param_by_key("legato", 0.0);
+        let mut buffer = AudioBuffer::stereo(256, 48_000.0);
+        let context = ProcessContext::realtime(48_000.0, 256, 0, 120.0, true);
+        let allocations = count_allocations(|| {
+            for (step, pitch) in (55..85).enumerate() {
+                instrument.set_param_by_key("pressure", 0.03 * step as f32);
+                let note = [NoteEvent::note_on(7, pitch, 0.8)];
+                instrument.process(&note, &mut buffer, &context);
+            }
+        });
+        assert_eq!(allocations, 0);
+        assert_eq!(instrument.active_voices(), 12);
     }
 }
