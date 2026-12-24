@@ -253,6 +253,6 @@ pub(super) const fn seat(body: u8) -> f32 {
 /// loudest pad of the body, at full velocity, to its place in the section.
 pub(super) const fn trim_db(body: u8) -> f32 {
     [
-        -33.0, -33.0, -32.0, -32.0, -27.0, -31.0, -41.0, -43.0, -38.0, -47.0, -16.0,
+        -32.4, -32.2, -31.8, -31.2, -27.2, -30.9, -40.7, -40.0, -40.1, -48.5, -18.9,
     ][body as usize]
 }

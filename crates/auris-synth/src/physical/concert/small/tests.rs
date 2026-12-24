@@ -1043,23 +1043,65 @@ fn playing_allocates_nothing() {
     assert_eq!(allocations, 0);
 }
 
-/// Prints what the trims are set from. `trim = aim - printed peak`, for each body.
+/// Prints what the trims are set from, over eight strokes: `trim += aim - printed peak`.
 #[test]
 #[ignore = "a measurement, not a check"]
 fn print_levels() {
     for pad in PADS {
-        let heard = stroke(pad.key, 1.0, 3, 2.0);
-        let loudest = heard
-            .windows(6_000)
-            .step_by(480)
-            .map(|window| f64::from(rms(window)))
-            .fold(0.0, f64::max);
+        let (mut top, mut loudest) = (0.0, 0.0);
+        for seed in 0..8 {
+            let heard = stroke(pad.key, 1.0, 500 + seed, 2.0);
+            top += peak_level(&heard) / 8.0;
+            let most = heard
+                .windows(6_000)
+                .step_by(480)
+                .map(|window| f64::from(rms(window)))
+                .fold(0.0, f64::max);
+            loudest += db(most) / 8.0;
+        }
         println!(
-            "{:18} peak {:6.1} dB, loudest 125 ms {:6.1} dB, trim {:6.1}",
+            "{:18} peak {top:6.1} dB, loudest 125 ms {loudest:6.1} dB, trim {:6.1}",
             pad.name,
-            peak_level(&heard),
-            db(loudest),
             tables::trim_db(pad.body)
         );
+    }
+}
+
+/// Prints how long the dearest blocks of 128 frames take, in microseconds.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn print_worst_blocks() {
+    use std::time::Instant;
+    for rate in [48_000.0, 192_000.0] {
+        for hardness in [0.0, 0.25, 0.5, 1.0] {
+            let mut worst = [0.0_f64; 3];
+            for velocity in [0.05, 0.2, 0.5, 0.8, 1.0] {
+                // The four dearest, every solved pad in a row, and one pair of cymbals.
+                for (row, keys) in [&[93, 94, 102, 88][..], &SOLVED, &[93]].iter().enumerate() {
+                    let mut bench = Bench::new(rate, &[("hardness", hardness)]);
+                    let mut least = f64::INFINITY;
+                    for take in 0..15 {
+                        bench.run(TICK - bench.clock % TICK);
+                        for key in keys.iter() {
+                            bench.strike(*key, velocity, 7 + take);
+                        }
+                        let frames = if row == 1 { 256 } else { 128 };
+                        let (mut mid, mut side) = ([0.0; TICK], [0.0; TICK]);
+                        let started = Instant::now();
+                        for _ in 0..frames / TICK {
+                            bench.small.render(&mut mid, &mut side, true);
+                        }
+                        least = least.min(started.elapsed().as_secs_f64() * 1.0e6);
+                        bench.run(9_600);
+                    }
+                    worst[row] = worst[row].max(least);
+                }
+            }
+            let [four, all, one] = worst;
+            println!(
+                "{rate} Hz, hardness {hardness}: four {four:.0} us, all eight in 256 frames \
+                 {all:.0} us, cymbals {one:.0} us"
+            );
+        }
     }
 }
