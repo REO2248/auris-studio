@@ -272,11 +272,12 @@ const PULSE: f32 = 0.002_5;
 /// and the speed of the parts that move however softly the key goes down.
 const STROKE: f64 = 0.014_5;
 const STILL: f64 = 0.184;
-/// The same as a key comes back up, as the damper rail lands and as it lifts. The pedal's two
-/// are not measured.
-const RELEASE: f32 = 0.066;
-const LANDING: f32 = 0.066;
-const LIFTING: f32 = 0.04;
+/// The same as a key comes back up, as the damper rail lands and as it lifts. A recorded key-up
+/// is 17 to 27 dB(A) under the hard notes from C4 to G♯7 and about level with the softest. The
+/// pedal's two are not measured.
+const RELEASE: f32 = 0.038;
+const LANDING: f32 = 0.038;
+const LIFTING: f32 = 0.023;
 
 type C = (f64, f64);
 

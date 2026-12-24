@@ -946,3 +946,45 @@ fn it_stands_at_the_level_of_the_rest_of_the_pack() {
     assert!((lufs - REFERENCE_LUFS).abs() < 1.0, "{lufs} LUFS");
     assert!(peak < -1.0, "{peak} dBFS");
 }
+
+/// The loudest 50 ms of `samples` as the ear weighs it, in dB(A).
+fn loudest_dba(samples: &[f32]) -> f64 {
+    let weight = |hz: f64| {
+        let (f, low, high) = (hz * hz, 20.6_f64.powi(2), 12_194.0_f64.powi(2));
+        let bends = ((f + 107.7_f64.powi(2)) * (f + 737.9_f64.powi(2))).sqrt();
+        1.259 * high * f * f / ((f + low) * bends * (f + high))
+    };
+    let power = |part: &[f32]| {
+        (1..=250)
+            .map(|bin| {
+                let hz = 20.0 * f64::from(bin);
+                let (re, im) = part.iter().enumerate().fold((0.0, 0.0), |sum, (n, x)| {
+                    let (sine, cosine) = (TAU * hz * n as f64 / RATE).sin_cos();
+                    (sum.0 + f64::from(*x) * cosine, sum.1 + f64::from(*x) * sine)
+                });
+                (weight(hz) * re.hypot(im) / part.len() as f64).powi(2)
+            })
+            .sum::<f64>()
+    };
+    let loudest = samples.windows(2_400).step_by(1_200).map(power);
+    10.0 * loudest.fold(1.0e-24, f64::max).log10()
+}
+
+#[test]
+fn a_key_coming_up_is_well_under_a_hard_note() {
+    let mut under = Vec::new();
+    for key in (60..=104).step_by(11) {
+        let note = loudest_dba(&plates(RATE).render(9_600, &[on(key, 0.9)]));
+        let up = |mut rig: Rig| {
+            rig.render(4_800, &[on(key, 0.9)]);
+            rig.render(9_600, &[off(0, key)])
+        };
+        let knock: Vec<f32> = (up(celesta(RATE)).iter().zip(&up(plates(RATE))))
+            .map(|(with, without)| with - without)
+            .collect();
+        under.push(note - loudest_dba(&knock));
+    }
+    println!("release {under:.0?} dB(A) under");
+    assert!((17.0..27.0).contains(&median(under.clone())), "{under:?}");
+    assert!(under.iter().all(|x| (14.0..30.0).contains(x)), "{under:?}");
+}
