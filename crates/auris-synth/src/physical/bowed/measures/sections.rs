@@ -444,7 +444,7 @@ fn a_large_section_does_not_beat() {
     // How much of the slow movement of a partial's level is one line: medians of partials 2 to 8.
     let shares = each(&[5, 77, 901], |seed| {
         let heard = &long(1.0, 57, 16.0, &[]).middle(*seed)[RATE / 2..];
-        let frames: Vec<&[f32]> = heard.chunks_exact(960).collect();
+        let frames = heard.as_chunks::<960>().0;
         median(
             (2..9)
                 .map(|n| {
@@ -518,7 +518,9 @@ fn a_large_section_plays_the_same_music_at_every_quality_and_through_a_slur() {
             let slide = rig.render(RATE / 2, &[on(to, 0.8), off(from)]);
             let steady = rig.render(RATE * 2, &[]);
             let quietest = slide
-                .chunks_exact(2_400)
+                .as_chunks::<2_400>()
+                .0
+                .iter()
                 .map(|part| db(energy(part) / 2_400.0))
                 .fold(f64::MAX, f64::min);
             let level = db(energy(&steady) / steady.len() as f64);

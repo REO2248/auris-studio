@@ -630,7 +630,7 @@ fn a_fifth_through_an_amplifier_holds_its_level() {
     assert!(amp.set_param_by_key("drive_db", 36.0));
     amp.prepare(&PrepareContext::new(48_000.0, 256, 1));
     let mut heard = Vec::new();
-    for block in bowed.chunks_exact(256) {
+    for block in bowed.as_chunks::<256>().0 {
         let mut buffer = AudioBuffer::new(1, 256, 48_000.0);
         buffer.channel_mut(0).copy_from_slice(block);
         let at = heard.len() as u64;
@@ -641,7 +641,9 @@ fn a_fifth_through_an_amplifier_holds_its_level() {
         heard.extend_from_slice(buffer.channel(0));
     }
     let levels: Vec<f64> = heard[RATE / 2..]
-        .chunks_exact(4_320)
+        .as_chunks::<4_320>()
+        .0
+        .iter()
         .map(|frame| db(energy(frame)))
         .collect();
     let jump = levels

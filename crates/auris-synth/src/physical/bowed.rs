@@ -798,7 +798,8 @@ impl Player {
     }
 
     /// One internal sample. Returns the wave reaching the bridge.
-    #[inline]
+    // Called for small and for large sections: not inlined into both, it costs twice as much.
+    #[inline(always)]
     fn step(&mut self, bow: &Bow) -> f32 {
         self.nut_delay += self.nut_step;
         self.bridge_delay += self.bridge_step;
