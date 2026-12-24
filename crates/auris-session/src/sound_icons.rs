@@ -155,11 +155,13 @@ impl SoundIcon {
             "brass",
             "cornet",
             "flugelhorn",
+            "euphonium",
         ]) || name.contains("トランペット")
         {
             Self::Brass
         } else if has(&[
-            "harp", "koto", "sitar", "shamisen", "banjo", "dulcimer", "pluck", "plucked",
+            "harp", "koto", "sitar", "shamisen", "banjo", "dulcimer", "mandolin", "pluck",
+            "plucked",
         ]) || name.contains("ハープ")
         {
             Self::Pluck
@@ -173,6 +175,8 @@ impl SoundIcon {
             "marimba",
             "xylophone",
             "kalimba",
+            "crotales",
+            "gong",
         ]) || name.contains("music box")
             || name.contains("ベル")
         {
@@ -233,6 +237,10 @@ mod tests {
             ("エレキギター", SoundIcon::Guitar),
             ("Grand Piano", SoundIcon::Piano),
             ("Soft Strings", SoundIcon::Strings),
+            ("Euphonium", SoundIcon::Brass),
+            ("Octave mandolin", SoundIcon::Pluck),
+            ("Bowed crotales", SoundIcon::Bell),
+            ("Tuned gong", SoundIcon::Bell),
         ] {
             assert_eq!(SoundIcon::infer(name), expected, "{name}");
         }

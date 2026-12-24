@@ -376,6 +376,9 @@ pub fn family_hint(track: &auris_core::Track) -> PresetFamily {
     if any(&["bassoon"]) {
         // Before the basses: a bassoon is a wind.
         PresetFamily::Woodwinds
+    } else if any(&["trombone", "euphonium"]) {
+        // Before the basses: a bass trombone is brass.
+        PresetFamily::Brass
     } else if any(&["bass"]) {
         PresetFamily::Bass
     } else if any(&["guitar"]) {
@@ -384,7 +387,7 @@ pub fn family_hint(track: &auris_core::Track) -> PresetFamily {
         PresetFamily::Keys
     } else if any(&["violin", "viola", "cello", "string", "pizz"]) {
         PresetFamily::Strings
-    } else if any(&["trumpet", "trombone", "horn", "brass", "tuba"]) {
+    } else if any(&["trumpet", "horn", "brass", "tuba"]) {
         PresetFamily::Brass
     } else if any(&[
         "flute", "clarinet", "sax", "oboe", "bassoon", "whistle", "wind",
@@ -625,6 +628,19 @@ mod tests {
         );
         assert_eq!(suggested("Synth", "x.synth", line(960)), Some("synth_lead"));
         assert_eq!(suggested("Bells", "auris.physical.bell", line(960)), None);
+    }
+
+    #[test]
+    fn a_bass_trombone_and_a_euphonium_are_brass() {
+        for name in ["Bass trombone", "Euphonium"] {
+            let mut project = auris_core::Project::new("Suggest", 48_000.0);
+            let track = project.add_instrument_track(name, "auris.physical.brass");
+            assert_eq!(
+                family_hint(project.track(track).unwrap()),
+                PresetFamily::Brass,
+                "{name}"
+            );
+        }
     }
 
     #[test]
