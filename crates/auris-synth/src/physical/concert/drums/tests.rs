@@ -1,10 +1,11 @@
 //! The drums as the kit plays them, through the shell of a finished instrument.
 
 use auris_core::NoteEvent;
+use auris_dsp::{Biquad, BiquadCoefficients};
 
 use super::super::{DRUMS, instrument};
 use super::PADS;
-use crate::test_support::{Rig, count_allocations, goertzel, max_step, peak};
+use crate::test_support::{Rig, count_allocations, goertzel, max_step, peak, rms};
 
 const RATE: f64 = 48_000.0;
 const BASS: u8 = 24;
@@ -12,6 +13,10 @@ const TONE: u8 = 25;
 const SLAP: u8 = 26;
 const RIM_SHOT: u8 = 27;
 const SHELL: u8 = 28;
+const FIELD: u8 = 29;
+const PRESS: u8 = 30;
+const TENOR: u8 = 31;
+const MALLETS: u8 = 32;
 const HIGH: u8 = 65;
 const LOW: u8 = 66;
 
@@ -417,4 +422,269 @@ fn width_places_the_drums() {
     assert!(apart < 1.0e-3 * peak(&left), "{apart}");
     let (left, right) = rig(&[]).render_stereo(4_800, &[hit(HIGH, 1.0)]);
     assert!(peak(&right) > 2.0 * peak(&left));
+}
+
+/// Loudness of the octave around `hz` in a window.
+pub(super) fn octave(sound: &[f32], hz: f32, from: f64, length: f64) -> f64 {
+    let mut band = sound.to_vec();
+    for _ in 0..4 {
+        Biquad::new(BiquadCoefficients::bandpass(RATE, hz, 1.4)).process_block(&mut band);
+    }
+    let part = &band[frames(from)..frames(from + length)];
+    db(f64::from(rms(part)))
+}
+
+const DRY: &[(&str, f32)] = &[("field_wires", 0.0)];
+
+#[test]
+fn the_field_drum_starts_sharp_and_falls() {
+    let low = |sound: &[f32], from: f64, near: f64| pitch(sound, near, from, 0.15);
+    let loud = stroke(FIELD, 1.0, 2.0, DRY);
+    let soft = stroke(FIELD, 0.3, 2.0, DRY);
+    let wired = stroke(FIELD, 1.0, 2.0, &[]);
+    let rest = low(&loud, 1.5, 55.0);
+    let rise = |sound: &[f32], near| 100.0 * (low(sound, 0.0, near) / rest - 1.0);
+    let (ff, p) = (rise(&loud, 62.0), rise(&soft, 56.0));
+    let later = 100.0 * (low(&loud, 0.33, 56.0) / rest - 1.0);
+    let held = low(&wired, 1.5, 54.0);
+    println!(
+        "rests at {rest:.1} Hz, starts {ff:+.1} %, softly {p:+.1} %, {later:+.1} % at .4 s; on wires {held:.1} Hz"
+    );
+    assert!((54.5..55.7).contains(&rest) && (rest - held).abs() < 1.2);
+    assert!((9.0..20.0).contains(&ff) && (0.3..3.0).contains(&p));
+    assert!(later < 3.6, "{later}");
+}
+
+#[test]
+fn the_field_drum_rings_as_long_as_recorded() {
+    let sound = stroke(FIELD, 1.0, 2.0, DRY);
+    let long = |hz, apart| {
+        60.0 * apart / (octave(&sound, hz, 0.1, 0.15) - octave(&sound, hz, 0.1 + apart, 0.15))
+    };
+    let (low, middle, high) = (long(63.0, 1.0), long(250.0, 0.4), long(500.0, 0.3));
+    println!("63 Hz {low:.2} s, 250 Hz {middle:.2} s, 500 Hz {high:.2} s");
+    assert!((1.8..2.9).contains(&low));
+    assert!((1.0..1.9).contains(&middle));
+    assert!((0.6..1.2).contains(&high));
+}
+
+#[test]
+fn the_wires_come_late_and_buzz_on() {
+    for velocity in [0.4, 0.8, 1.0] {
+        let (on, off) = (
+            stroke(FIELD, velocity, 1.0, &[]),
+            stroke(FIELD, velocity, 1.0, DRY),
+        );
+        let more = |hz| octave(&on, hz, 0.0, 0.3) - octave(&off, hz, 0.0, 0.3);
+        let long = |sound: &[f32]| {
+            12.0 / (octave(sound, 4_000.0, 0.08, 0.05) - octave(sound, 4_000.0, 0.28, 0.05))
+        };
+        let last = |sound: &[f32]| {
+            (0..20)
+                .map(|slot| octave(sound, 8_000.0, 0.005 * f64::from(slot), 0.01))
+                .enumerate()
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .map_or(0.0, |(slot, _)| 5.0 * slot as f64 + 5.0)
+        };
+        println!(
+            "{velocity}: 4 kHz {:+.1} dB, 8 kHz {:+.1} dB, rings {:.2} s for {:.2}, loudest at {:.0} ms for {:.0}",
+            more(4_000.0),
+            more(8_000.0),
+            long(&on),
+            long(&off),
+            last(&on),
+            last(&off)
+        );
+        assert!(more(4_000.0) > 2.0 && more(8_000.0) > 8.0);
+        assert!((0.4..1.6).contains(&long(&on)) && long(&off) < 0.25);
+        assert!((15.0..75.0).contains(&last(&on)) && last(&off) < 20.0);
+    }
+}
+
+#[test]
+fn the_tenor_drum_keeps_its_note() {
+    for velocity in [0.55, 1.0] {
+        let sound = stroke(TENOR, velocity, 1.0, &[]);
+        let (start, rest) = (
+            pitch(&sound, 121.5, 0.02, 0.15),
+            pitch(&sound, 121.5, 0.6, 0.3),
+        );
+        println!("{velocity}: {start:.1} Hz, then {rest:.1} Hz");
+        assert!((rest - 121.5).abs() < 1.0);
+        assert!((start / rest - 1.0).abs() < 0.006, "{start} for {rest}");
+    }
+    for st in [-5.0, 5.0] {
+        let hz = 121.5 * (f64::from(st) / 12.0).exp2();
+        let found = pitch(
+            &stroke(TENOR, 0.5, 1.0, &[("tenor_tune", st)]),
+            hz,
+            0.5,
+            0.4,
+        );
+        // The air between the heads does not follow.
+        assert!(cents(found, hz).abs() < 60.0, "{found} for {hz}");
+    }
+}
+
+#[test]
+fn a_soft_beater_is_dark() {
+    let level = |hardness| {
+        let sound = stroke(
+            FIELD,
+            0.55,
+            0.5,
+            &[("field_wires", 0.0), ("hardness", hardness)],
+        );
+        octave(&sound, 1_000.0, 0.0, 0.3)
+    };
+    let darker = level(0.0) - level(0.5);
+    println!("soft beater: {darker:.1} dB at 1 kHz");
+    assert!(darker < -5.0);
+}
+
+#[test]
+fn a_harder_stroke_is_louder_on_every_pad() {
+    for pad in PADS {
+        let mut last = f32::MIN;
+        for step in 0..8 {
+            let velocity = 0.15 + 0.85 * step as f32 / 7.0;
+            let sound = stroke(pad.key, velocity, 0.6, &[]);
+            let level = rms(&sound);
+            assert!(level > last, "{} at {velocity}", pad.name);
+            last = level;
+        }
+    }
+}
+
+/// Decibels of the 1 to 6 kHz band every two milliseconds, smoothed by 60 Hz to both sides.
+fn envelope(sound: &[f32]) -> Vec<f64> {
+    let pull = |hz: f64| 1.0 - (-std::f64::consts::TAU * hz / RATE).exp();
+    let (mut a, mut b, mut c, mut d) = (0.0, 0.0, 0.0, 0.0);
+    let mut power: Vec<f64> = sound
+        .iter()
+        .map(|sample| {
+            a += pull(6_000.0) * (f64::from(*sample) - a);
+            b += pull(6_000.0) * (a - b);
+            c += pull(1_000.0) * (b - c);
+            d += pull(1_000.0) * (b - c - d);
+            (b - c - d).powi(2)
+        })
+        .collect();
+    let smooth = pull(60.0);
+    let mut held = 0.0;
+    for value in &mut power {
+        held += smooth * (*value - held);
+        *value = held;
+    }
+    for value in power.iter_mut().rev() {
+        held += smooth * (*value - held);
+        *value = held;
+    }
+    power
+        .iter()
+        .step_by(96)
+        .map(|power| 10.0 * power.log10())
+        .collect()
+}
+
+#[test]
+fn a_roll_breathes_and_is_no_machine() {
+    for (key, velocity, rate) in [
+        (PRESS, 0.3, 1.0),
+        (PRESS, 0.55, 1.0),
+        (PRESS, 1.0, 1.0),
+        (PRESS, 0.8, 2.0),
+        (MALLETS, 0.8, 1.0),
+    ] {
+        let sound = stroke(key, velocity, 4.5, &[("roll_rate", rate)]);
+        let level = envelope(&sound)[250..2_100].to_vec();
+        let mean = level.iter().sum::<f64>() / level.len() as f64;
+        let level: Vec<f64> = level.iter().map(|value| value - mean).collect();
+        let square: f64 = level.iter().map(|value| value * value).sum();
+        let ripple = (square / level.len() as f64).sqrt();
+        let again = (75..300)
+            .map(|lag| {
+                let same = level.iter().zip(&level[lag..]).map(|(a, b)| a * b);
+                same.sum::<f64>() / square
+            })
+            .fold(0.0, f64::max);
+        println!("{key} at {velocity}: ripple {ripple:.1} dB, repeats itself {again:.2}");
+        assert!((1.5..4.5).contains(&ripple), "{key}: {ripple} dB");
+        assert!(again < 0.6, "{key}: {again}");
+    }
+}
+
+#[test]
+fn a_released_roll_stops_and_the_drum_rings_on() {
+    for key in [PRESS, MALLETS] {
+        let off = NoteEvent::NoteOff { frame: 24_000, key };
+        let sound = rig(&[]).render(frames(1.5), &[hit(key, 0.8), off]);
+        let part = |from: f64, to: f64| peak(&sound[frames(from)..frames(to)]);
+        assert!(part(0.8, 1.0) < 0.5 * part(0.2, 0.5) && part(0.8, 1.0) > 0.0);
+        assert!(part(1.2, 1.5) < part(0.8, 1.0));
+    }
+}
+
+#[test]
+fn a_second_stroke_adds_to_what_rings() {
+    for key in [FIELD, TENOR] {
+        let gains: Vec<f64> = (0..10)
+            .map(|phase| {
+                let again = 24_000 + phase * 86;
+                let sound = rig(&[]).render(
+                    40_000,
+                    &[hit(key, 0.7), NoteEvent::note_on(again, key, 0.7)],
+                );
+                let again = again as usize;
+                let (before, after) = (again - 960..again, again + 480..again + 1_440);
+                db(f64::from(rms(&sound[after]) / rms(&sound[before])))
+            })
+            .collect();
+        let mean = gains.iter().sum::<f64>() / 10.0;
+        println!(
+            "{key}: {mean:+.1} dB, least {:+.1}",
+            gains.iter().copied().fold(99.0, f64::min)
+        );
+        assert!(mean > 3.0);
+    }
+}
+
+/// The switch is read by the next stroke, so a stroke hardly heard turns it.
+#[test]
+fn the_wires_switch_quietly_under_a_ringing_head() {
+    let mut rig = rig(DRY);
+    let mut sound = rig.render(frames(0.4), &[hit(FIELD, 1.0)]);
+    for wires in [1.0, 0.0, 1.0] {
+        rig.set_param("field_wires", wires);
+        sound.extend(rig.render(frames(0.2), &[hit(FIELD, 0.01)]));
+    }
+    // Two rounds of the note, or its own wave would be read as steps.
+    let levels: Vec<f64> = sound[frames(0.3)..]
+        .windows(1_760)
+        .step_by(240)
+        .map(|part| db(f64::from(rms(part))))
+        .collect();
+    let rise = levels
+        .windows(2)
+        .map(|pair| pair[1] - pair[0])
+        .fold(f64::MIN, f64::max);
+    println!("switching the wires: {rise:+.2} dB at most");
+    assert!(rise < 1.0, "{rise} dB");
+}
+
+/// Shared scale of the section: a field stroke peaks with a djembe tone.
+#[test]
+fn the_drums_are_balanced() {
+    let level = |key, velocity, params| db(f64::from(peak(&stroke(key, velocity, 0.6, params))));
+    let tone = level(TONE, 0.8, &[]);
+    let field = level(FIELD, 0.8, &[]) - tone;
+    println!("field {field:+.1} dB re the tone");
+    for pad in PADS {
+        println!(
+            "{}: {:+.1} dB re the tone at 1",
+            pad.name,
+            level(pad.key, 1.0, &[]) - level(TONE, 1.0, &[])
+        );
+    }
+    assert!(field.abs() < 1.5);
 }

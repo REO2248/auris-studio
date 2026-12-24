@@ -9,6 +9,7 @@ use auris_core::motion::MotionVoice;
 use super::{DAMPING, HARDNESS, Pad, ROLL_RATE, Section, held, pad};
 use crate::ParamBank;
 use crate::physical::{Note, Performance, Quality, TICK};
+use field::ClosedDrum;
 use heads::Bessel;
 use open::OpenDrum;
 
@@ -17,6 +18,7 @@ mod field;
 mod heads;
 mod open;
 mod touch;
+mod wires;
 
 pub(super) const BODIES: usize = 5;
 
@@ -61,34 +63,34 @@ pub(super) fn descriptors(first: u32) -> Vec<ParamDescriptor> {
 struct Controls {
     /// The body's own tuning.
     semitones: f32,
+    hardness: f32,
     damping: f32,
     roll_rate: f32,
     wires: bool,
-    expression: f32,
+}
+
+impl Controls {
+    const REST: Self = Self {
+        semitones: 0.0,
+        hardness: 0.5,
+        damping: 0.0,
+        roll_rate: 1.0,
+        wires: true,
+    };
 }
 
 /// One drum, in pascal at its own microphone.
 trait Body: Send {
     fn control(&mut self, controls: &Controls);
-    fn strike(&mut self, stroke: u8, note: &Note, goes_on: bool, hardness: f32, quality: Quality);
+    fn strike(&mut self, stroke: u8, note: &Note, goes_on: bool, quality: Quality);
     fn release(&mut self) {}
     /// Silences everything at once.
     fn clear(&mut self);
-    /// Adds the drum to `out`.
-    fn render(&mut self, out: &mut [f32], tick: bool);
+    /// Adds the drum to `out`. `tick` marks the control clock, and has controller 11 as the shell
+    /// is applying it at that moment.
+    fn render(&mut self, out: &mut [f32], tick: Option<f32>);
     fn level(&self) -> f32;
     fn observe(&self, picture: &mut MotionVoice);
-}
-
-impl Body for () {
-    fn control(&mut self, _controls: &Controls) {}
-    fn strike(&mut self, _s: u8, _n: &Note, _g: bool, _h: f32, _q: Quality) {}
-    fn clear(&mut self) {}
-    fn render(&mut self, _out: &mut [f32], _tick: bool) {}
-    fn level(&self) -> f32 {
-        0.0
-    }
-    fn observe(&self, _picture: &mut MotionVoice) {}
 }
 
 /// Draws a head seen from above on a square grid, the stick's side along the first axis, and its
@@ -168,8 +170,9 @@ pub(super) struct Drums {
     controls: [Controls; BODIES],
     hardness: f32,
     performance: Performance,
-    /// The width control, on its way.
+    /// The width control, and controller 11 as the shell smooths it, on their way.
     width: f32,
+    expression: f32,
 }
 
 impl Drums {
@@ -177,21 +180,18 @@ impl Drums {
         Self {
             rate: 48_000.0,
             seats: Vec::new(),
-            controls: [Controls {
-                semitones: 0.0,
-                damping: 0.0,
-                roll_rate: 1.0,
-                wires: true,
-                expression: 1.0,
-            }; BODIES],
+            controls: [Controls::REST; BODIES],
             hardness: 0.5,
             performance: Performance::default(),
             width: 1.0,
+            expression: 1.0,
         }
     }
 
     fn control(&mut self) {
-        for (seat, controls) in self.seats.iter_mut().zip(&self.controls) {
+        let hardness = self.performance.hardness(self.hardness);
+        for (seat, controls) in self.seats.iter_mut().zip(&mut self.controls) {
+            controls.hardness = hardness;
             seat.body.control(controls);
         }
     }
@@ -208,8 +208,8 @@ impl Section for Drums {
             fade: Fade::OPEN,
         };
         self.seats = vec![
-            seat(Box::new(()), -0.35, 0.0),
-            seat(Box::new(()), 0.30, 0.0),
+            seat(Box::new(ClosedDrum::field(&bessel, rate)), -0.35, 42.8),
+            seat(Box::new(ClosedDrum::tenor(&bessel, rate)), 0.30, 51.9),
             seat(Box::new(OpenDrum::timbale_high(&bessel, rate)), 0.40, -2.2),
             seat(Box::new(OpenDrum::timbale_low(&bessel, rate)), 0.52, 1.0),
             seat(Box::new(OpenDrum::djembe(&bessel, rate)), -0.30, 0.0),
@@ -223,6 +223,7 @@ impl Section for Drums {
             seat.fade = Fade::OPEN;
         }
         self.width = self.performance.width;
+        self.expression = 1.0;
     }
 
     fn configure(&mut self, params: &ParamBank, first: u32) {
@@ -240,14 +241,10 @@ impl Section for Drums {
 
     fn perform(&mut self, performance: &Performance) {
         self.performance = *performance;
-        for controls in &mut self.controls {
-            controls.expression = performance.expression;
-        }
         self.control();
     }
 
     fn strike(&mut self, pad: &'static Pad, note: &Note, goes_on: bool, quality: Quality) {
-        let hardness = self.performance.hardness(self.hardness);
         let Some(seat) = self.seats.get_mut(usize::from(pad.body)) else {
             return;
         };
@@ -259,8 +256,7 @@ impl Section for Drums {
         } else {
             seat.fade.open(self.rate);
         }
-        seat.body
-            .strike(pad.stroke, note, goes_on, hardness, quality);
+        seat.body.strike(pad.stroke, note, goes_on, quality);
     }
 
     fn release(&mut self, body: usize) {
@@ -280,10 +276,12 @@ impl Section for Drums {
     fn render(&mut self, mid: &mut [f32], side: &mut [f32], tick: bool) {
         let frames = mid.len().min(side.len()).min(TICK);
         let glide = 1.0 - (-1.0 / (0.010 * self.rate)).exp();
+        let tick = tick.then_some(self.expression);
         let mut widths = [0.0_f32; TICK];
         for width in &mut widths[..frames] {
             self.width += (self.performance.width - self.width) * glide;
             *width = self.width;
+            self.expression += (self.performance.expression - self.expression) * glide;
         }
         for seat in &mut self.seats {
             if seat.body.level() == 0.0 {

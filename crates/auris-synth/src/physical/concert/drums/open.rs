@@ -371,6 +371,7 @@ pub(super) struct OpenDrum {
     shell: Option<Shell>,
     /// What the player asks for, and what the head is tuned to: it waits for hands to leave.
     wanted: (f32, f32),
+    hardness: f32,
     tuned: Option<(usize, f32, f32)>,
     energy: f32,
     loudest: f32,
@@ -398,6 +399,7 @@ impl OpenDrum {
             burst: Impact::default(),
             shell: None,
             wanted: (0.0, 1.0),
+            hardness: 0.5,
             tuned: None,
             energy: 0.0,
             loudest: 0.0,
@@ -460,9 +462,11 @@ impl Body for OpenDrum {
     fn control(&mut self, controls: &Controls) {
         // The head's own losses, up to those of a drum under a cloth.
         self.wanted = (controls.semitones, 1.0 + 4.0 * controls.damping);
+        self.hardness = controls.hardness;
     }
 
-    fn strike(&mut self, stroke: u8, note: &Note, _goes_on: bool, hardness: f32, quality: Quality) {
+    fn strike(&mut self, stroke: u8, note: &Note, _goes_on: bool, quality: Quality) {
+        let hardness = self.hardness;
         if !self.awake {
             self.modes = self.sizes[match quality {
                 Quality::Draft => 0,
@@ -512,8 +516,8 @@ impl Body for OpenDrum {
         self.awake = false;
     }
 
-    fn render(&mut self, out: &mut [f32], tick: bool) {
-        if tick {
+    fn render(&mut self, out: &mut [f32], tick: Option<f32>) {
+        if tick.is_some() {
             self.tick();
         }
         if !self.awake {

@@ -915,6 +915,10 @@ impl PairTable {
         self.modes[mode].reach()
     }
 
+    pub(super) fn diameters(&self, mode: usize) -> usize {
+        self.modes[mode].diameters
+    }
+
     /// Frequency of a mode, and how much of its motion is in the upper head.
     pub(super) fn at(&self, mode: usize, semitones: f32) -> (f32, f32) {
         let mode = &self.modes[mode];
@@ -973,7 +977,7 @@ impl PairMode {
         match self.shape {
             PairShape::Both(_) => Reach::Even,
             PairShape::Upper { .. } => Reach::Above,
-            PairShape::Lower { .. } if self.diameters % 2 == 0 => Reach::Even,
+            PairShape::Lower { .. } if self.diameters.is_multiple_of(2) => Reach::Even,
             PairShape::Lower { .. } => Reach::Odd,
         }
     }
