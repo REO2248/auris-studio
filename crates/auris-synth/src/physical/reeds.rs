@@ -37,7 +37,7 @@ use auris_dsp::{Biquad, BiquadCoefficients, DcBlocker};
 
 use super::calibration::dial;
 use super::dials;
-use super::keywork::{Fingers, PADS};
+use super::keywork::{Fingers, Mechanism, PADS};
 use super::waveguide::{Decimator, Ear, Line, Noise, lowpass_delay, lowpass_gain, lowpass_pole};
 use super::{Engine, Mute, Note, Performance, Quality, TICK, harmonics, hertz};
 use crate::ParamBank;
@@ -62,6 +62,9 @@ const INSTRUMENTS: &[std::borrow::Cow<'static, str>] = &[
     std::borrow::Cow::Borrowed("Oboe"),
     std::borrow::Cow::Borrowed("Cor anglais"),
     std::borrow::Cow::Borrowed("Bassoon"),
+    std::borrow::Cow::Borrowed("Bass Clarinet"),
+    std::borrow::Cow::Borrowed("Contrabassoon"),
+    std::borrow::Cow::Borrowed("E-flat Clarinet"),
 ];
 
 /// What sets one reed instrument's bore apart from another's.
@@ -174,6 +177,66 @@ impl Cane {
                 breathy: [1.0, 1.0],
                 poise: 0.0,
                 stop: 0.0,
+            },
+            // A bass clarinet, a contrabassoon and an E-flat clarinet: fitted through this engine,
+            // the clarinets to the Iowa MIS recordings and the contrabassoon to a published
+            // microphone-array set.
+            4 => Self {
+                conical: false,
+                tip_hz: 0.0,
+                corner: 0.68,
+                embouchure: 0.25,
+                over: 0.47,
+                over_law: 1.2,
+                pinch: 0.15,
+                seed: SEED,
+                wall: 0.985,
+                loss: 0.03,
+                air_hz: 6_400.0,
+                level: 0.65,
+                register_hz: 220.0,
+                litres: 8.0,
+                breathy: [8.0, 1.7],
+                poise: 0.0,
+                stop: 0.3,
+            },
+            5 => Self {
+                conical: true,
+                tip_hz: 760.0,
+                corner: 0.65,
+                embouchure: 1.2,
+                over: 0.09,
+                over_law: 2.0,
+                pinch: 0.18,
+                seed: SEED,
+                wall: 0.998,
+                loss: 0.0,
+                air_hz: 2_030.0,
+                level: 0.1,
+                register_hz: 90.0,
+                litres: 1.0,
+                breathy: [48.0, 11.0],
+                poise: 0.65,
+                stop: 0.075,
+            },
+            6 => Self {
+                conical: false,
+                tip_hz: 0.0,
+                corner: 1.54,
+                embouchure: 0.25,
+                over: 0.34,
+                over_law: 2.1,
+                pinch: 0.15,
+                seed: SEED,
+                wall: 0.985,
+                loss: 0.045,
+                air_hz: 13_000.0,
+                level: 1.263,
+                register_hz: 587.0,
+                litres: 2.6,
+                breathy: [1.0, 0.6],
+                poise: 0.0,
+                stop: 0.3,
             },
             _ => Self {
                 conical: false,
@@ -317,6 +380,13 @@ const DOWNWARD: (f32, f32) = (5.5, 38.0);
 const LAST: f32 = 22.5;
 /// How low a waiting note has to be to be started afresh.
 const QUIET: f32 = 0.01;
+/// The keys of a bass clarinet and a contrabassoon: larger pads on longer arms. Not measured.
+const LOW_PADS: Mechanism = Mechanism {
+    hz: 1_500.0,
+    ring: 0.018,
+    tick: 0.5,
+};
+
 /// The breath noise control's default, against which a breath drawn in is heard.
 const DEFAULT_NOISE: f32 = 0.15;
 /// How loud a pad landing on its hole is at the Key Noise control's top, and the control's
@@ -339,7 +409,7 @@ pub(super) fn descriptors() -> Vec<ParamDescriptor> {
         ParamDescriptor::toggle(P_LEGATO, "legato", "Legato", true),
         ParamDescriptor::new(P_TECHNIQUE, "technique", "Technique", 0.0, 1.0, 0.0)
             .with_choices(super::TONGUINGS),
-        ParamDescriptor::new(P_INSTRUMENT, "instrument", "Instrument", 0.0, 3.0, 0.0)
+        ParamDescriptor::new(P_INSTRUMENT, "instrument", "Instrument", 0.0, 6.0, 0.0)
             .with_choices(INSTRUMENTS),
         lungs::breathing(P_BREATHING, false),
         lungs::capacity(P_LUNGS),
@@ -406,6 +476,41 @@ impl Settings {
                     peak(hz, 2.0, -5.0 - 8.0 * high),
                     peak(2.0 * hz, 1.6, 11.0 * low),
                     1.0 + 0.2 * high,
+                )
+            }
+            4 => {
+                // Bass clarinet: the octave stays weak until the fingerings of the last half
+                // dozen notes, where it is as strong as the note, and blowing opens the top.
+                let low = ((600.0 - hz) / 250.0).clamp(0.0, 1.0);
+                let high = ((hz - 660.0) / 40.0).clamp(0.0, 1.0);
+                let colour = shelf(
+                    340.0 + 1_800.0 * force,
+                    -9.0 + 34.0 * (1.3 * force).min(1.0),
+                );
+                // The shelf turns below many of the notes: it colours them and does not weigh them.
+                let level = 10.0_f32.powf(-colour.magnitude_db(hz, rate) / 20.0);
+                (
+                    peak(2.0 * hz, 4.0, 17.0 * high - 5.0 * low),
+                    colour,
+                    (0.75 + 0.25 * force) * level,
+                )
+            }
+            5 => {
+                // Contrabassoon: a band near 320 Hz that stays where it is whatever the note,
+                // and a top that only hard blowing opens.
+                (
+                    peak(329.0, 0.76, 16.3),
+                    shelf(918.0 - 472.0 * force, -26.6 + 34.7 * force),
+                    1.0 - 0.32 * force,
+                )
+            }
+            6 => {
+                let low = ((800.0 - hz) / 330.0).clamp(0.0, 1.0);
+                let high = ((hz - 900.0) / 720.0).clamp(0.0, 1.0);
+                (
+                    peak(2.0 * hz, 4.0, 8.0 * high - 13.0 * low),
+                    shelf(2_700.0 + 650.0 * force, 8.0 + 6.0 * (3.0 * force).min(1.0)),
+                    1.0,
                 )
             }
             _ => {
@@ -810,8 +915,12 @@ impl Reeds {
     fn finger(&mut self, index: usize, note: &Note) {
         let level = KEY_LEVEL * self.settings.key_noise;
         let player = self.lungs.player(index);
+        let keys = match self.settings.instrument {
+            4 | 5 => LOW_PADS,
+            _ => PADS,
+        };
         self.fingers
-            .finger(player, note.pitch, Some(PADS), level, note.pan, note.seed);
+            .finger(player, note.pitch, Some(keys), level, note.pan, note.seed);
     }
 
     fn oversampling(&self, quality: Quality) -> usize {
@@ -1114,7 +1223,7 @@ impl Engine for Reeds {
     }
 
     fn configure(&mut self, params: &ParamBank) {
-        let instrument = params.at(P_INSTRUMENT).round().clamp(0.0, 3.0) as usize;
+        let instrument = params.at(P_INSTRUMENT).round().clamp(0.0, 6.0) as usize;
         if self.settings.instrument != instrument {
             for voice in &mut self.voices {
                 voice.radiation = [Biquad::default(); 2];
@@ -1143,17 +1252,20 @@ impl Engine for Reeds {
             .lungs
             .start_paced(index, note.pitch, TICK as f32 / rate);
         self.finger(index, note);
+        // A bass clarinet and a contrabassoon start a stolen voice afresh: from the wave of a note
+        // far off they would settle in another register.
+        let stolen = note.stolen && !matches!(self.settings.instrument, 4 | 5);
         for voice in self.voices.iter_mut().filter(|voice| !voice.held) {
             voice.hurried = true;
         }
         let Some(voice) = self.voices.get_mut(index) else {
             return;
         };
-        if !note.stolen {
+        if !stolen {
             voice.clear();
         }
         voice.hurried = false;
-        voice.slurred = note.stolen;
+        voice.slurred = stolen;
         voice.key = note.pitch;
         voice.velocity = note.velocity;
         voice.oversampling = oversampling;
@@ -1173,7 +1285,6 @@ impl Engine for Reeds {
         voice.noise.seed(note.seed);
         voice.vibrato = 0.0;
         voice.vibrato_rate = 4.8 + 0.6 * voice.noise.next().abs();
-        let stolen = note.stolen;
         self.conduct(index, true);
         if let Some(voice) = self.voices.get_mut(index).filter(|_| !stolen) {
             voice.gain = voice.wind.gain;
