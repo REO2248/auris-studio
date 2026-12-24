@@ -40,7 +40,7 @@ that wave sample by sample.
 | Folk Bowed | Skin-covered hexagonal erhu with qianjin slide, horsehair morin khuur, or wheel-rubbed hurdy-gurdy with drones and buzzing chien bridge | Instrument (Erhu, Morin Khuur, Hurdy-Gurdy), bow pressure, speed, position, damping, body & skin, chien & rosin grit, sympathetic & drone, vibrato, slide time, legato, technique |
 | Harp | A gut or nylon string for every note, plucked open near its middle by a fingertip, on a long soundboard; left to ring | Fingertip hardness, pluck position, decay, damping, body, release (a hand laid back on the strings; at its top the notes ring on), technique, pedal noise, hand noise |
 | Folk Plucked | Silk/nylon koto over a long paulownia body, skin-covered shamisen with passive sawari buzz ridge, or small-bodied nylon ukulele | Instrument (Koto, Shamisen, Ukulele), pluck hardness, pluck position, decay, damping, sawari buzz, body resonance, bachi & pick click, release, technique |
-| Sitar & Banjo | Parabolic jawari bridge rolling contact with sympathetic taraf & chikari strings over a gourd, circular stretched-membrane banjo with 5th drone string, or paired-course fretless oud | Instrument (Sitar, Banjo, Oud), pluck hardness, pluck position, decay, damping, jawari buzz, sympathetic & drone, body & head, mizrab & pick click, release, technique |
+| Sitar & Banjo | Parabolic jawari bridge rolling contact with sympathetic taraf & chikari strings over a gourd, circular stretched-membrane banjo with 5th drone string, paired-course fretless oud, or a mandolin's four courses of paired steel over a small box | Instrument (Sitar, Banjo, Oud, Mandolin), pluck hardness, pluck position, decay, damping, jawari buzz, sympathetic & drone, body & head, mizrab & pick click, release, technique |
 | Mallet | A bar over a resonator tube or wooden box: marimba, vibraphone, xylophone, glockenspiel, or cantilevered toy piano rod; or a celesta, felt hammers on steel plates over their boxes | Bar, mallet hardness, strike position, tubes, tremolo, on the vibraphone pedal noise and motor noise, and on the celesta key noise and pedal noise |
 | Handpan | Tuned 1 : 2 : 3 dimpled steel dome with Helmholtz Gu port and adjacent-field bloom, slit tongue drum, or struck and wet-finger rubbed glass harp | Instrument (Handpan, Tongue Drum, Glass Harp), hardness, strike position, decay, damping, sympathetic bloom, warble, release, technique (Struck, Rubbed) |
 | Bell | Paired modes that beat as they ring: a cast bell, a tubular bell, a handbell, a singing bowl (struck or rim-rubbed), crotales, a tuned gong | Bell, hardness, where round the rim it is struck, warble, technique |
@@ -254,6 +254,12 @@ Some of what these do is worth knowing before you hear it.
 - **A flute's jet is longer than a whistle's.** Its low notes carry a strong octave, it
   breathes more, and it brightens more as it is blown harder. A piccolo is voiced as the
   flute, an octave up.
+- **A mandolin's tremolo is one hand.** It has two steel strings to a course, a few cents apart,
+  over a small box. Every held note is picked by the same plectrum, a hair after the course before
+  it, and in the other order on the way back up, so a double stop stays together. Its losses, its
+  box's levels and the unevenness of the hand were fitted to two recorded mandolins and twenty-two
+  recorded tremolos; the detuning of a course, the pull of the open courses and the time from
+  course to course are guesses. Let go at once with a short **Release**, a closed chord is a chop.
 - **A harp's notes ring on after the key is let go**, as a harpist leaves them: **Release**
   is a hand laid back on the strings, and at the top of its travel, where it rests, the hand
   stays off. Each note has its own string, plucked near its middle, so its even harmonics are

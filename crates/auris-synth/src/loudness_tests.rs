@@ -182,7 +182,7 @@ fn every_folk_bowed_instrument_plays_its_phrase_at_the_same_loudness() {
     );
 }
 
-/// How far from its [`target`] each of the sitar, the banjo and the oud may sit, and how much
+/// How far from its [`target`] each of the sitar, the banjo, the oud and the mandolin may sit, and how much
 /// headroom it keeps. They are one plugin: choosing another must not ask for the fader.
 const WORLD_PLUCKED_TOLERANCE_DB: f32 = 0.25;
 const WORLD_PLUCKED_PEAK_DBFS: f32 = -1.5;

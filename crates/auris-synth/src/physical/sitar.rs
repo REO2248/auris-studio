@@ -365,13 +365,13 @@ pub(super) fn descriptors() -> Vec<ParamDescriptor> {
         ParamDescriptor::percent(P_DAMPING, "damping", "Damping", DAMPING),
         ParamDescriptor::percent(P_JAWARI, "jawari", "Jawari Buzz", 0.52).with_description(
             "How closely the string lies along the curved bridge. The sitar's own buzz; above 70% \
-             it is added to the banjo and the oud too.",
+             it is added to the banjo, the oud and the mandolin too.",
         ),
         ParamDescriptor::percent(P_SYMPATHY, "sympathy", "Sympathetic & Drone", 0.48)
             .with_description(
                 "How strongly the bridge drives the strings that are not played: the sitar's \
                  taraf, and the chikari a hard stroke catches; the banjo's fifth string; the \
-                 oud's open courses.",
+                 open courses of the oud and the mandolin.",
             ),
         ParamDescriptor::percent(P_BODY, "body", "Body & Head", 0.85),
         ParamDescriptor::percent(

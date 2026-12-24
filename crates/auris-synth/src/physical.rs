@@ -391,7 +391,7 @@ impl Model {
             }
             Self::Koto => "Koto, shamisen, ukulele: tsume, bachi and fingertip, and sawari's buzz",
             Self::Sitar => {
-                "Sitar, banjo, oud: a curved bridge's buzz over ringing strings, a drum head, paired gut"
+                "Sitar, banjo, oud, mandolin: a curved bridge's buzz over ringing strings, a drum head, paired gut, paired steel"
             }
         }
     }

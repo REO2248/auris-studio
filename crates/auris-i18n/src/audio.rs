@@ -440,6 +440,9 @@ const PLUGIN_NAMES: &[(&str, &str)] = &[
     ("Frame steel guitar", "フレームスチールギター"),
     ("Crotales", "クロタル"),
     ("Tuned gong", "音階ゴング"),
+    ("Mandolin", "マンドリン"),
+    ("Mandolin tremolo", "マンドリンのトレモロ"),
+    ("Mandolin chop", "マンドリンのチョップ"),
 ];
 
 /// Japanese versions of the one-line descriptions shown in the plugin browser.
@@ -837,8 +840,8 @@ const PLUGIN_DESCRIPTIONS: &[(&str, &str)] = &[
         "オカリナ・吹き瓶・塤。閉空洞ヘルムホルツ共鳴器を渡る息で鳴る丸い単一共鳴の笛",
     ),
     (
-        "Sitar, banjo, oud: a curved bridge's buzz over ringing strings, a drum head, paired gut",
-        "シタール・バンジョー・ウード。湾曲ジャワリ駒の倍音と共鳴弦、張力ドラム皮膜、洋梨胴の複弦を再現",
+        "Sitar, banjo, oud, mandolin: a curved bridge's buzz over ringing strings, a drum head, paired gut, paired steel",
+        "シタール・バンジョー・ウード・マンドリン。湾曲ジャワリ駒の倍音と共鳴弦、張力ドラム皮膜、洋梨胴の複弦、鋼の複弦を再現",
     ),
     (
         "Bagpipe, shanai, duduk: folk double reeds, with a bag, a brass bell and drones",
@@ -1518,6 +1521,7 @@ const CHOICES: &[(&str, &str)] = &[
     ("Light Mute", "軽いミュート"),
     ("Crotales", "クロタル"),
     ("Tuned gong", "音階ゴング"),
+    ("Mandolin", "マンドリン"),
 ];
 
 const PARAMETER_DESCRIPTIONS: &[(&str, &str)] = &[
@@ -2358,12 +2362,12 @@ const PARAMETER_DESCRIPTIONS: &[(&str, &str)] = &[
         "擦奏、ピチカート（指弾き）、またはトレモロ（小刻みな運弓、ハーディ・ガーディでは手首のクランク操作によるリズミカルなバズ）を選びます。",
     ),
     (
-        "How closely the string lies along the curved bridge. The sitar's own buzz; above 70% it is added to the banjo and the oud too.",
-        "湾曲した広幅の駒（ジャワリ）に弦がどれだけ沿って触れるかを調整します。シタールでは全域で効き、70%を超えるとバンジョーやウードにも加わります。",
+        "How closely the string lies along the curved bridge. The sitar's own buzz; above 70% it is added to the banjo, the oud and the mandolin too.",
+        "湾曲した広幅の駒（ジャワリ）に弦がどれだけ沿って触れるかを調整します。シタールでは全域で効き、70%を超えるとバンジョー、ウード、マンドリンにも加わります。",
     ),
     (
-        "How strongly the bridge drives the strings that are not played: the sitar's taraf, and the chikari a hard stroke catches; the banjo's fifth string; the oud's open courses.",
-        "駒を介して共鳴弦（シタールのタラフや強打時のチカリ弦、バンジョーの第5弦、ウードの開放複弦）が鳴り響く強さです。",
+        "How strongly the bridge drives the strings that are not played: the sitar's taraf, and the chikari a hard stroke catches; the banjo's fifth string; the open courses of the oud and the mandolin.",
+        "駒を介して共鳴弦（シタールのタラフや強打時のチカリ弦、バンジョーの第5弦、ウードとマンドリンの開放複弦）が鳴り響く強さです。",
     ),
     (
         "How hard the reed is blown, by the lungs or by the arm on the bag.",

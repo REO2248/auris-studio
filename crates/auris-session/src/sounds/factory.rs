@@ -967,6 +967,20 @@ pub fn factory_sound_families() -> &'static [SoundFamily] {
                     ("5-string banjo", &[("instrument", 1.0)]),
                     ("Fretless oud", &[("instrument", 2.0)]),
                     ("Sitar tremolo", &[("technique", 2.0)]),
+                    ("Mandolin", &[("instrument", 3.0)]),
+                    (
+                        "Mandolin tremolo",
+                        &[
+                            ("instrument", 3.0),
+                            ("technique", 2.0),
+                            ("decay", 2.8),
+                            ("level", -13.62),
+                        ],
+                    ),
+                    (
+                        "Mandolin chop",
+                        &[("instrument", 3.0), ("release", 0.09), ("sympathy", 0.0)],
+                    ),
                 ],
             ),
             family(
@@ -1360,6 +1374,9 @@ pub(crate) fn factory_sound_tags(name: &str) -> &'static str {
         "Woodblock" => "woodblock temple block wood percussion rhythmic",
         "Crotales" => "crotales crotale antique cymbals orchestra metal bell bright high",
         "Tuned gong" => "gong tuned nipple boss gamelan ombak metal bell",
+        "Mandolin" => "mandolin plucked courses folk bluegrass pick world",
+        "Mandolin tremolo" => "mandolin tremolo sustained courses folk italian pick world",
+        "Mandolin chop" => "mandolin chop muted offbeat rhythm bluegrass pick",
         _ => "",
     }
 }
