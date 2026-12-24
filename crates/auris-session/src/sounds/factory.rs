@@ -758,6 +758,8 @@ pub fn factory_sound_families() -> &'static [SoundFamily] {
                             ("level", -4.1),
                         ],
                     ),
+                    ("Crotales", &[("bell", 4.0), ("hardness", 0.6)]),
+                    ("Tuned gong", &[("bell", 5.0), ("warble", 0.5)]),
                 ],
             ),
             family(
@@ -1356,6 +1358,8 @@ pub(crate) fn factory_sound_tags(name: &str) -> &'static str {
         "80s synth drum" => "synth drum simmons hexagonal 80s electronic tom retro",
         "Agogo bells" => "agogo bell brazilian samba latin metal percussion",
         "Woodblock" => "woodblock temple block wood percussion rhythmic",
+        "Crotales" => "crotales crotale antique cymbals orchestra metal bell bright high",
+        "Tuned gong" => "gong tuned nipple boss gamelan ombak metal bell",
         _ => "",
     }
 }
@@ -1445,6 +1449,7 @@ mod tests {
             "Soprano saxophone" => 67,
             "Baritone saxophone" => 41,
             "Piccolo" => 86,
+            "Crotales" => 84,
             "Tuba" => 36,
             "Glockenspiel" | "Celesta" | "Worn celesta" | "Dream celesta" | "Music box"
             | "Toy piano" => 72,

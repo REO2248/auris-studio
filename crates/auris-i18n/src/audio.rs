@@ -438,6 +438,8 @@ const PLUGIN_NAMES: &[(&str, &str)] = &[
     ("Large string section", "大編成ストリングス"),
     ("Frame nylon guitar", "フレームナイロンギター"),
     ("Frame steel guitar", "フレームスチールギター"),
+    ("Crotales", "クロタル"),
+    ("Tuned gong", "音階ゴング"),
 ];
 
 /// Japanese versions of the one-line descriptions shown in the plugin browser.
@@ -599,8 +601,8 @@ const PLUGIN_DESCRIPTIONS: &[(&str, &str)] = &[
         "音板をマレットやハンマーで叩く鍵盤打楽器。マリンバからチェレスタ、オルゴールまで",
     ),
     (
-        "Struck shells and tubes: paired modes that beat as they ring",
-        "鐘や管を叩くベル。対になった振動がうなりながら鳴り続ける様子を再現",
+        "Struck shells, tubes, crotales and a tuned gong: paired modes that beat as they ring",
+        "チューブラーベル・ハンドベル・シンギングボウル・クロタル・音階ゴングなど。対になったモードがうなりながら鳴る打楽器",
     ),
     (
         "Clarinet, oboe, cor anglais, bassoon: a reed valve on a cylinder or a cone of air",
@@ -1514,6 +1516,8 @@ const CHOICES: &[(&str, &str)] = &[
     ("Concert Mute", "演奏会用ミュート"),
     ("Practice Mute", "練習用ミュート"),
     ("Light Mute", "軽いミュート"),
+    ("Crotales", "クロタル"),
+    ("Tuned gong", "音階ゴング"),
 ];
 
 const PARAMETER_DESCRIPTIONS: &[(&str, &str)] = &[

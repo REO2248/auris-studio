@@ -43,7 +43,7 @@ that wave sample by sample.
 | Sitar & Banjo | Parabolic jawari bridge rolling contact with sympathetic taraf & chikari strings over a gourd, circular stretched-membrane banjo with 5th drone string, or paired-course fretless oud | Instrument (Sitar, Banjo, Oud), pluck hardness, pluck position, decay, damping, jawari buzz, sympathetic & drone, body & head, mizrab & pick click, release, technique |
 | Mallet | A bar over a resonator tube or wooden box: marimba, vibraphone, xylophone, glockenspiel, or cantilevered toy piano rod; or a celesta, felt hammers on steel plates over their boxes | Bar, mallet hardness, strike position, tubes, tremolo, on the vibraphone pedal noise and motor noise, and on the celesta key noise and pedal noise |
 | Handpan | Tuned 1 : 2 : 3 dimpled steel dome with Helmholtz Gu port and adjacent-field bloom, slit tongue drum, or struck and wet-finger rubbed glass harp | Instrument (Handpan, Tongue Drum, Glass Harp), hardness, strike position, decay, damping, sympathetic bloom, warble, release, technique (Struck, Rubbed) |
-| Bell | Paired modes that beat as they ring: a cast bell, a tubular bell, a handbell, a singing bowl (struck or rim-rubbed) | Bell, hardness, where round the rim it is struck, warble, technique |
+| Bell | Paired modes that beat as they ring: a cast bell, a tubular bell, a handbell, a singing bowl (struck or rim-rubbed), crotales, a tuned gong | Bell, hardness, where round the rim it is struck, warble, technique |
 | Timpani | A head whose modes the kettle's air brings to a fifth, an octave and a tenth over the note, struck with felt, once or in a roll | Mallet hardness, how far in from the rim it lands, decay, damping, release, technique, roll rate |
 | Melodic Percussion | Twin-hide nagado taiko with air-coupled barrel and rim clack, concert melodic tom, 80s swept synth drum, split-pair agogo bell, or slotted woodblock | Instrument (Taiko, Melodic Tom, Synth Drum, Agogo, Woodblock), stick hardness, strike position, pitch sweep, decay, damping, shell & noise, release, technique (Single, Roll), roll rate |
 | Reeds | A reed valve on a cylinder of air closed at the reed, a clarinet; or on a cone, an oboe, a cor anglais and a bassoon | Instrument, breath pressure, reed stiffness, breath noise, attack, vibrato, legato, technique, breathing, lung capacity, key noise |
@@ -281,6 +281,11 @@ Some of what these do is worth knowing before you hear it.
   little uneven, until the key is let go.
 - **A bell's warble depends on where you strike it.** Each partial is two shapes a
   fraction of a hertz apart, and the place round the rim shares the blow between them.
+- **Crotales and the tuned gong ring on after the key.** Nothing damps them but **All Sound Off**.
+  Crotales are written two octaves under where they sound; the model plays the key it is given,
+  so write them at sounding pitch, C6 to C8. The gong's first partials are an octave, and
+  **Warble** is how far apart its pairs beat. Its attack is darker than the recorded one it was
+  fitted to for about half a second.
 
 ## Controls and performance
 

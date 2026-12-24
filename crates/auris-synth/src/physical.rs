@@ -353,7 +353,9 @@ impl Model {
             Self::Mallet => {
                 "Marimba, vibraphone, xylophone, glockenspiel, celesta: tuned bars, struck"
             }
-            Self::Bell => "Struck shells and tubes: paired modes that beat as they ring",
+            Self::Bell => {
+                "Struck shells, tubes, crotales and a tuned gong: paired modes that beat as they ring"
+            }
             Self::Handpan => {
                 "Handpan, steel tongue drum, glass harp: tuned steel and crystal, struck or rubbed"
             }

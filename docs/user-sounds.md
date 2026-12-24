@@ -43,7 +43,7 @@ combined with effects and saved as a new user sound.
 | Guitar | Acoustic guitar, Nylon guitar, Steel guitar, Muted guitar, Piezo guitar, Frame nylon guitar, Frame steel guitar |
 | Electric guitar | Clean electric guitar, Warm electric guitar, Bright electric guitar, Guitar harmonics |
 | Bass | Finger bass, Pick bass, Muted bass, Upright bass, Slap bass |
-| Bell | Classic bell, Soft bell, Bright bell, Tubular bells, Handbell, Singing bowl |
+| Bell | Classic bell, Soft bell, Bright bell, Tubular bells, Handbell, Singing bowl, Crotales, Tuned gong |
 | Mallet | Marimba, Vibraphone, Xylophone, Glockenspiel, Celesta, Worn celesta, Dream celesta, Kalimba, Music box, Hard mallet, Muted mallet |
 | Reed winds | Clarinet, Soft clarinet, Breathy clarinet |
 | Hammered strings | Hammered dulcimer, Bright dulcimer, Muted dulcimer |
