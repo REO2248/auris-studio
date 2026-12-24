@@ -1,4 +1,4 @@
-//! Resonant and membrane plucked strings: a sitar, a banjo and an oud.
+//! Resonant and membrane plucked strings: a sitar, a banjo, an oud and a mandolin.
 //!
 //! Each is a string let go over a body, and each ends that string on something else. What sets
 //! them apart is written here as numbers in a `Build`:
@@ -14,6 +14,8 @@
 //!   fifth string runs high beside the others and rings along with them.
 //! * An **oud** has no frets and two strings of gut or nylon to a course, never quite in tune
 //!   with one another, struck with a long flexible *risha* over a deep bowl of thin ribs.
+//! * A **mandolin** has frets and two steel strings to a course, over a small stiff box. What it
+//!   holds, it holds by picking back and forth, with one plectrum for every string.
 //!
 //! The *jawari* is what makes the sitar. The gap between the string and the bridge opens as the
 //! square of the distance, so where the two part company depends on how far the string swings: a
@@ -29,8 +31,9 @@
 //! is drawn from what it was given and nothing else, so no setting, no pitch and no sample rate
 //! can make a string louder than it was plucked.
 //!
-//! None of the numbers were fitted to recordings. They are chosen to be plausible for
-//! instruments of these sizes and materials, and held by tests to what the instruments do.
+//! None of the first three's numbers were fitted to recordings. They are chosen to be plausible
+//! for instruments of these sizes and materials, and held by tests to what the instruments do.
+//! The mandolin's are partly fitted; its own module says which.
 
 use std::borrow::Cow;
 use std::f32::consts::{PI, TAU};
@@ -48,6 +51,8 @@ use super::{
 };
 use crate::ParamBank;
 
+mod mandolin;
+
 const P_INSTRUMENT: u32 = 0;
 const P_HARDNESS: u32 = 1;
 const P_POSITION: u32 = 2;
@@ -64,6 +69,7 @@ const INSTRUMENTS: &[Cow<'static, str>] = &[
     Cow::Borrowed("Sitar"),
     Cow::Borrowed("Banjo"),
     Cow::Borrowed("Oud"),
+    Cow::Borrowed("Mandolin"),
 ];
 const TECHNIQUES: &[Cow<'static, str>] = &[
     Cow::Borrowed("Normal"),
@@ -74,8 +80,10 @@ const TECHNIQUES: &[Cow<'static, str>] = &[
 /// Index of the sitar among the builds: the one whose bridge is a *jawari*, and the one with
 /// *chikari*.
 const SITAR: usize = 0;
+/// Index of the mandolin: the one whose tremolo is one hand across every string.
+const MANDOLIN: usize = 3;
 /// Instruments in the family.
-const KINDS: usize = 3;
+const KINDS: usize = 4;
 
 /// Default damping, at which the decay control means what it says.
 const DAMPING: f32 = 0.22;
@@ -117,7 +125,8 @@ const TREMOLO_STRENGTH: f32 = 0.72;
 const UP_STROKE: f32 = 0.8;
 /// How much of the string's motion survives the pick coming back to it.
 const PICKED_UP: f32 = 0.45;
-/// How much of the noise of a down stroke an up stroke makes.
+/// Hardness and noise of an up stroke, as shares of a down stroke's.
+const UP_HARDNESS: f32 = 0.85;
 const UP_NOISE: f32 = 0.45;
 
 /// Places along the *jawari* at which the string is solved against it, as shares of the sounding
@@ -237,7 +246,7 @@ struct Build {
     glide: f32,
     /// How long a bend takes to arrive, in seconds.
     press: f32,
-    /// Level at the output, so that all three stand where the rest of the instruments do.
+    /// Level at the output, so that all of them stand where the rest of the instruments do.
     gain: f32,
 }
 
@@ -341,11 +350,12 @@ const BUILDS: [Build; KINDS] = [
         press: 0.012,
         gain: 0.666,
     },
+    mandolin::BUILD,
 ];
 
 pub(super) fn descriptors() -> Vec<ParamDescriptor> {
     vec![
-        ParamDescriptor::new(P_INSTRUMENT, "instrument", "Instrument", 0.0, 2.0, 0.0)
+        ParamDescriptor::new(P_INSTRUMENT, "instrument", "Instrument", 0.0, 3.0, 0.0)
             .with_choices(INSTRUMENTS),
         ParamDescriptor::percent(P_HARDNESS, "hardness", "Pluck Hardness", 0.62),
         ParamDescriptor::new(P_POSITION, "position", "Pluck Position", 0.04, 0.5, 0.12)
@@ -990,16 +1000,21 @@ impl Voice {
         self.strokes = self.strokes.wrapping_add(1);
         let salt = 100 + self.strokes.wrapping_mul(4);
         let up = !self.strokes.is_multiple_of(2);
+        let (up_hardness, up_noise) = if self.kind == MANDOLIN {
+            mandolin::UP
+        } else {
+            (UP_HARDNESS, UP_NOISE)
+        };
         let scatter = 1.0 + TREMOLO_SCATTER * (seeded(self.seed, salt) - 0.5);
         // The hand wanders about its place, not away from it.
         let place = self.contact;
         let stroke = Stroke {
             strength: self.velocity * TREMOLO_STRENGTH * scatter * if up { UP_STROKE } else { 1.0 },
-            hardness: self.hardness * if up { 0.85 } else { 1.0 },
+            hardness: self.hardness * if up { up_hardness } else { 1.0 },
             contact: (place * (1.0 + 0.1 * (seeded(self.seed, salt + 1) - 0.5))).clamp(0.02, 0.5),
             way: if up { -1.0 } else { 1.0 },
             keeps: PICKED_UP,
-            noise: self.noise * if up { UP_NOISE } else { 1.0 },
+            noise: self.noise * if up { up_noise } else { 1.0 },
         };
         let step = self.pluck(&stroke, rate);
         self.contact = place;
@@ -1009,8 +1024,12 @@ impl Voice {
         self.next_stroke += self.stroke_gap(rate) * jitter;
     }
 
-    /// Samples between this note's strokes, before each one's own wander.
+    /// Samples between this note's strokes, before each one's own wander. A mandolin's never
+    /// come by themselves: its one [`mandolin::Hand`] times them.
     fn stroke_gap(&self, rate: f32) -> f32 {
+        if self.kind == MANDOLIN {
+            return f32::INFINITY;
+        }
         let (slow, fast) = BUILDS[self.kind].tremolo;
         rate / (slow + (fast - slow) * seeded(self.seed, 90))
     }
@@ -1021,7 +1040,7 @@ impl Voice {
     }
 }
 
-/// The sitar, the banjo and the oud.
+/// The sitar, the banjo, the oud and the mandolin.
 pub(super) struct WorldStrings {
     rate: f32,
     settings: Settings,
@@ -1031,6 +1050,8 @@ pub(super) struct WorldStrings {
     /// under a ringing note neither allocates nor moves the note to another box.
     bodies: [Radiator; KINDS],
     sympathies: [Sympathy; KINDS],
+    /// The hand that picks every held note of a mandolin's tremolo.
+    hand: mandolin::Hand,
     pan_step: f32,
     /// How far a bend moves toward its target each control tick, on each instrument.
     press_step: [f32; KINDS],
@@ -1045,6 +1066,7 @@ impl WorldStrings {
             voices: Vec::new(),
             bodies: Default::default(),
             sympathies: Default::default(),
+            hand: mandolin::Hand::default(),
             pan_step: 1.0,
             press_step: [1.0; KINDS],
         }
@@ -1141,13 +1163,15 @@ impl WorldStrings {
     /// rest to be tuned.
     fn tune_to(&mut self, kind: usize, pitch: f32) {
         let sympathy = &mut self.sympathies[kind];
+        let resonant = &BUILDS[kind].resonant;
+        // A mandolin's courses are where they are; nobody tunes them to the phrase.
+        let pitch = if kind == MANDOLIN {
+            resonant.tonic
+        } else {
+            pitch
+        };
         if sympathy.asleep {
-            sympathy.tune(
-                &BUILDS[kind].resonant,
-                pitch,
-                self.settings.decay,
-                self.rate,
-            );
+            sympathy.tune(resonant, pitch, self.settings.decay, self.rate);
         }
     }
 }
@@ -1205,6 +1229,7 @@ impl Engine for WorldStrings {
         for sympathy in &mut self.sympathies {
             sympathy.reset();
         }
+        self.hand = mandolin::Hand::default();
     }
 
     fn configure(&mut self, params: &ParamBank) {
@@ -1433,6 +1458,7 @@ impl Engine for WorldStrings {
             for sympathy in &mut self.sympathies {
                 sympathy.tick();
             }
+            self.hand.tick(&mut self.voices, picking, rate);
             for voice in self.voices.iter_mut().filter(|voice| voice.sounding) {
                 voice.moving = voice.rotors.settle(FLOOR);
                 if voice.chikari.moving > 0.0 {
@@ -1620,7 +1646,7 @@ mod tests {
     };
     use auris_dsp::loudness::integrated_lufs;
 
-    const NAMES: [&str; KINDS] = ["Sitar", "Banjo", "Oud"];
+    const NAMES: [&str; KINDS] = ["Sitar", "Banjo", "Oud", "Mandolin"];
     const BANJO: usize = 1;
     const OUD: usize = 2;
     const RATE: f64 = 48_000.0;
@@ -1725,7 +1751,7 @@ mod tests {
     }
 
     #[test]
-    fn all_three_instruments_stand_at_the_reference_level() {
+    fn every_instrument_stands_at_the_reference_level() {
         for (kind, name) in NAMES.iter().enumerate() {
             let out = render(&mut world(kind, &[]), &phrase("auris.physical.sitar"));
             let top = 20.0 * peak(out.channel(0)).max(peak(out.channel(1))).log10();
@@ -2461,7 +2487,7 @@ mod tests {
                 let ctx = ProcessContext::realtime(RATE, 256, 0, 120.0, true);
                 let allocations = count_allocations(|| {
                     for key in 40..100_u8 {
-                        instrument.set_param(selector, f32::from(key % 3));
+                        instrument.set_param(selector, f32::from(key % KINDS as u8));
                         instrument.set_param(decay, 1.0 + f32::from(key % 5));
                         instrument.process(
                             &[
