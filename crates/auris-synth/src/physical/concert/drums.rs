@@ -209,7 +209,7 @@ impl Section for Drums {
         };
         self.seats = vec![
             seat(Box::new(ClosedDrum::field(&bessel, rate)), -0.35, 42.8),
-            seat(Box::new(ClosedDrum::tenor(&bessel, rate)), 0.30, 51.9),
+            seat(Box::new(ClosedDrum::tenor(&bessel, rate)), 0.30, 52.4),
             seat(Box::new(OpenDrum::timbale_high(&bessel, rate)), 0.40, -2.2),
             seat(Box::new(OpenDrum::timbale_low(&bessel, rate)), 0.52, 1.0),
             seat(Box::new(OpenDrum::djembe(&bessel, rate)), -0.30, 0.0),

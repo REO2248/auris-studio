@@ -118,8 +118,9 @@ const CROWD: usize = 60;
 const THIN_CROWD: usize = 32;
 /// How strongly the wires drive the crowd, over the stick: a fit, 27.9 dB down.
 const RATTLE: f32 = 0.040_27;
-/// How loud the field drum is made without its wires, which load and damp the head: -3.2 dB.
-const WITHOUT_WIRES: f32 = 0.692;
+/// How loud the field drum is made without its wires, which load and damp the head: -2.4 dB, so
+/// that a stroke at mf is as loud as with them.
+const WITHOUT_WIRES: f32 = 0.759;
 
 const CONTACT: Contact = Contact {
     // Every contact ends by itself. A shorter limit lets go of a soft beater under load.

@@ -339,7 +339,7 @@ fn playing_allocates_nothing() {
 
 #[test]
 fn silence_and_a_stroke_into_it_do_not_click() {
-    for key in [TONE, HIGH, LOW] {
+    for key in [TONE, HIGH, LOW, FIELD, PRESS, TENOR, MALLETS] {
         let own = max_step(&stroke(key, 1.0, 0.2, &[]));
         let sound = rig(&[]).render(
             frames(0.3),
