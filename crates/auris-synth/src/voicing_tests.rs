@@ -13,13 +13,22 @@ fn folk_reed(instrument: f32) -> Box<dyn Instrument> {
     Box::new(reed)
 }
 
+/// One player of an electric bowed string, straight from its pickup.
+fn electric_string(instrument: f32) -> Box<dyn Instrument> {
+    let mut strings = Physical::new(Model::Violin);
+    strings.set_param_by_key("instrument", instrument);
+    strings.set_param_by_key("players", 1.0);
+    strings.set_param_by_key("body_blend", 0.0);
+    Box::new(strings)
+}
+
 #[test]
 fn bright_instruments_reduce_upper_midrange_without_losing_the_note() {
     // Each ceiling is below the measured pre-change band/fundamental amplitude ratio. The
     // minimum fundamentals are absolute amplitudes, so the synths play at the level they were
     // measured at rather than at today's default, which `loudness_tests` sets.
     type Probe = (Box<dyn Instrument>, u8, bool, f64, f64);
-    let cases: [Probe; 37] = [
+    let cases: [Probe; 39] = [
         // The piano's C6 sits about 9 dB under C4, as measured on a grand.
         (Box::new(Physical::new(Model::Piano)), 84, true, 0.65, 0.012),
         (
@@ -133,6 +142,8 @@ fn bright_instruments_reduce_upper_midrange_without_losing_the_note() {
             0.85,
             0.012,
         ),
+        (electric_string(5.0), 85, false, 0.60, 0.050),
+        (electric_string(7.0), 62, false, 0.32, 0.070),
         (Box::new(Physical::new(Model::Erhu)), 85, false, 0.75, 0.040),
         (
             Box::new(Physical::new(Model::Clarinet)),
