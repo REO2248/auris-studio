@@ -100,6 +100,15 @@ struct Cane {
     /// reed, whose player has more air than there is a use for, and two or three on the wider
     /// ones.
     litres: f32,
+    /// How rough the breath through the reed is, against the clarinet's: at a whisper, and from
+    /// half force up.
+    breathy: [f32; 2],
+    /// How much of a cone's settled motion the tongue starts its note with: nothing rings the bore
+    /// with a sine of `seed` instead.
+    poise: f32,
+    /// Seconds in which stopping the note takes twenty decibels more than the walls do, at the
+    /// Release control's default. Nothing leaves the reed open as the breath falls.
+    stop: f32,
 }
 
 impl Cane {
@@ -122,6 +131,9 @@ impl Cane {
                 level: 0.323,
                 register_hz: 600.0,
                 litres: 1.6,
+                breathy: [1.0, 1.0],
+                poise: 0.0,
+                stop: 0.0,
             },
             // The cor anglais bore stands between the oboe and the
             // bassoon. Its radiation is fitted separately to the SSO sustains.
@@ -140,6 +152,9 @@ impl Cane {
                 level: 0.316,
                 register_hz: 450.0,
                 litres: 1.8,
+                breathy: [1.0, 1.0],
+                poise: 0.0,
+                stop: 0.0,
             },
             3 => Self {
                 conical: true,
@@ -156,6 +171,9 @@ impl Cane {
                 level: 0.435,
                 register_hz: 180.0,
                 litres: 2.6,
+                breathy: [1.0, 1.0],
+                poise: 0.0,
+                stop: 0.0,
             },
             _ => Self {
                 conical: false,
@@ -172,6 +190,9 @@ impl Cane {
                 level: 1.07,
                 register_hz: REGISTER_HZ,
                 litres: 3.3,
+                breathy: [1.0, 1.0],
+                poise: 0.0,
+                stop: 0.0,
             },
         }
     }
@@ -266,6 +287,36 @@ const KICK_SECONDS: f32 = 0.1;
 /// air a reed takes was measured (Fuks, KTH) to rise with it.
 const EASIEST: f32 = 0.3;
 
+/// The Release control's default, and the share of the breath it was let go with at which the
+/// tongue on its way back to the reed has shut it.
+const RELEASE: f32 = 0.12;
+const CLOSED: f32 = 0.85;
+/// Where a stopped note's loop filter stands, in multiples of the note. What the filter takes of
+/// the note itself the breath makes good while there is one; the bore of a real one loses little.
+/// It gets there in about so many seconds: at once, it would click.
+const LOOSE: f32 = 20.0;
+const LOOSENED: f32 = 0.008;
+/// How much sooner it is over once another note has begun.
+const HURRY: f32 = 0.25;
+/// How fast the corner of a poised start's saw is worn, for each sample of a trip along the missing
+/// tip, and how many such trips it is worn for before the note.
+const WORN: f32 = 5.0;
+const WARM: f32 = 3.0;
+/// How many periods a poised start takes to fade in, on top of the attack: at once, its first pulse
+/// would stand 5 dB over the settled ones.
+const SWELL: f32 = 1.2;
+/// How long the bell's colour takes to follow the breath, in seconds.
+const COLOUR_SECONDS: f32 = 0.04;
+/// How fast a cone that starts poised is made longer, in samples a sample. As fast as the wave runs
+/// through it, or faster, a slur down would play part of the old note's period twice, and the reed
+/// would go on closing twice in a period of the new one.
+const STRETCH: f32 = 0.2;
+/// How far down it is slurred, in semitones, and under which note: further, that would take a tenth
+/// of a second, and the note is tongued. So is every step down to the last two notes.
+const DOWNWARD: (f32, f32) = (5.5, 38.0);
+const LAST: f32 = 22.5;
+/// How low a waiting note has to be to be started afresh.
+const QUIET: f32 = 0.01;
 /// The breath noise control's default, against which a breath drawn in is heard.
 const DEFAULT_NOISE: f32 = 0.15;
 /// How loud a pad landing on its hole is at the Key Noise control's top, and the control's
@@ -282,7 +333,7 @@ pub(super) fn descriptors() -> Vec<ParamDescriptor> {
         ParamDescriptor::percent(P_NOISE, "breath_noise", "Breath Noise", DEFAULT_NOISE),
         ParamDescriptor::new(P_ATTACK, "attack", "Attack", 0.001, 0.3, 0.02)
             .with_unit(ParamUnit::Seconds),
-        ParamDescriptor::new(P_RELEASE, "release", "Release", 0.01, 4.0, 0.12)
+        ParamDescriptor::new(P_RELEASE, "release", "Release", 0.01, 4.0, RELEASE)
             .with_unit(ParamUnit::Seconds),
         ParamDescriptor::percent(P_VIBRATO, "vibrato", "Vibrato", 0.12),
         ParamDescriptor::toggle(P_LEGATO, "legato", "Legato", true),
@@ -314,6 +365,11 @@ struct Settings {
     key_noise: f32,
 }
 
+/// How far a breath is from a whisper to full force, for what the bell makes of it.
+fn force(breath: f32) -> f32 {
+    ((breath - 0.2) / 0.3).clamp(0.0, 1.0)
+}
+
 impl Settings {
     /// The tone holes and bell radiate a different spectrum from the one
     /// at the reed. Keep these resonances out of the tuning feedback loop.
@@ -327,7 +383,7 @@ impl Settings {
         let rate = f64::from(rate);
         let peak = |f, q, db| BiquadCoefficients::peaking(rate, f, q, db);
         let shelf = |f, db| BiquadCoefficients::high_shelf(rate, f, 0.71, db);
-        let force = ((breath - 0.2) / 0.3).clamp(0.0, 1.0);
+        let force = force(breath);
         match self.instrument {
             1 => {
                 // Oboe: a prominent middle band and a softer top at pianissimo.
@@ -392,10 +448,17 @@ struct Wind {
     ramp: f32,
     /// How wide the reed's gap is at rest, against the bore's impedance.
     embouchure: f32,
+    /// One over the breath a stopped note was let go with while its reed is closing, and nothing
+    /// while it is blown.
+    closing: f32,
     noise: f32,
+    /// The least a rough breath may leave of the gap: the later reeds' would turn the air round.
+    least: f32,
     /// Pole of the low-pass that the breath's roughness is drawn through.
     rough: f32,
     pole: f32,
+    /// The same in the loop, which a stopped note's lets more through.
+    loop_pole: f32,
     reflection: f32,
     /// Pole of the gentle low-pass on what is radiated.
     air: f32,
@@ -449,6 +512,18 @@ struct Voice {
     held: bool,
     /// Whether this note took over a voice that was still sounding, and so was not tongued.
     slurred: bool,
+    /// The breath the bell's colour follows.
+    coloured: f32,
+    /// The mouth pressure a stopped note was let go with, and nothing while it is blown.
+    let_go: f32,
+    /// How far a stopped note's loop filter has opened.
+    loose: f32,
+    /// Whether another note has begun since this one was let go.
+    hurried: bool,
+    /// Whether a poised start is still to come: there is no breath for it yet.
+    waiting: bool,
+    /// How far a poised start has faded in.
+    swell: f32,
     pan: f32,
     pan_now: f32,
     mute: Mute,
@@ -498,6 +573,12 @@ impl Default for Voice {
             sounding: false,
             held: false,
             slurred: false,
+            coloured: 0.0,
+            let_go: 0.0,
+            loose: 0.0,
+            hurried: false,
+            waiting: false,
+            swell: 1.0,
             pan: 0.0,
             pan_now: 0.0,
             mute: Mute::default(),
@@ -571,13 +652,48 @@ impl Voice {
         self.hiss = 0.0;
         self.delay = 0.0;
         self.drift = 0.0;
+        self.let_go = 0.0;
+        self.hurried = false;
+        self.waiting = false;
+        self.swell = 1.0;
     }
 
     /// Lets the breath at the reed go: what has gathered behind the tongue, and on a cone the
     /// wave it rings the bore with.
-    fn tongue(&mut self, seed: f32) {
+    fn tongue(&mut self, cane: &Cane) {
+        let seed = cane.seed;
         self.mouth = TONGUED * self.wind.threshold;
-        if self.wind.conical {
+        if self.wind.conical && cane.poise > 0.0 {
+            self.swell = 0.0;
+            // A cone's settled motion is a bowed string's: the reed is shut while a pulse makes
+            // its trip along the missing tip and open for the rest of the period, and the wave
+            // in the bore that keeps that up is a saw, its corner worn by the trips.
+            let (period, tip) = (self.delay + self.tip_delay, self.tip_delay.max(1.0));
+            let height = cane.poise * self.wind.mouth * period / tip;
+            let warm = (WARM * tip).ceil() as usize + 8;
+            let count = (period.ceil() as usize + 2 * warm).min(self.bore.reach() as usize + warm);
+            let worn = (WORN / tip).min(1.0);
+            let (mut saw, mut ramp, step) = ([0.0; 2], 0.5 * height, height / period);
+            for n in 0..count {
+                saw[0] += worn * (ramp - saw[0]);
+                saw[1] += worn * (saw[0] - saw[1]);
+                if n >= warm {
+                    self.bore.write(saw[1]);
+                }
+                ramp -= step;
+                if ramp <= -0.5 * height {
+                    ramp += height;
+                }
+            }
+            // The rest as that motion leaves it: driven by what the bore has been sending back.
+            self.low = [self.bore.read(self.delay + warm as f32); 2];
+            for n in (1..=warm).rev() {
+                let returning = self.sent_back(self.bore.read(self.delay + n as f32));
+                self.tip.write(returning);
+            }
+            self.mouth = self.wind.mouth;
+            self.out = [self.bore.read(self.delay * 0.5 + 1.0); 2];
+        } else if self.wind.conical {
             let seed = seed * self.wind.mouth;
             let period = self.delay + self.tip_delay;
             let samples = (period.ceil() as usize + 4).min(self.bore.reach() as usize);
@@ -585,6 +701,16 @@ impl Voice {
                 self.bore.write(seed * (TAU * n as f32 / period).sin());
             }
         }
+    }
+
+    /// What the open end sends back of `wave`: the low part of it, upside down.
+    #[inline]
+    fn sent_back(&mut self, wave: f32) -> f32 {
+        let pole = self.wind.loop_pole;
+        let [first, second] = &mut self.low;
+        *first += (1.0 - pole) * (wave - *first);
+        *second += (1.0 - pole) * (*first - *second);
+        -self.wind.reflection * *second
     }
 
     /// One internal sample. Returns what leaves the instrument.
@@ -595,15 +721,15 @@ impl Voice {
         let back = self.bore.read(self.delay);
         // The same wave half a trip sooner, as it reaches the open end.
         let arriving = self.bore.read(self.delay * 0.5);
-        let [first, second] = &mut self.low;
-        *first += (1.0 - wind.pole) * (back - *first);
-        *second += (1.0 - wind.pole) * (*first - *second);
-        // The open end sends the low part of the wave back upside down.
-        let returning = -wind.reflection * *second;
+        let returning = self.sent_back(back);
         self.mouth += (wind.mouth - self.mouth) * wind.ramp;
         // Air through a narrow gap is turbulent: the breath in the tone.
         self.hiss += (1.0 - wind.rough) * (self.noise.next() - self.hiss);
-        let hiss = 1.0 + wind.noise * self.hiss;
+        let mut hiss = (1.0 + wind.noise * self.hiss).max(wind.least);
+        if wind.closing > 0.0 {
+            // The tongue comes back to the reed as the breath gives out, and shuts it.
+            hiss *= ((self.mouth * wind.closing - CLOSED) / (1.0 - CLOSED)).clamp(0.0, 1.0);
+        }
         if wind.conical {
             // Two tubes meet at the reed, and the air it lets in divides between them: the
             // pressure there is what both send back and half the flow.
@@ -741,7 +867,14 @@ impl Reeds {
             * voice.support
             * breath_mod)
             .clamp(0.0, 1.0);
-        let (body, colour, trim) = settings.radiation(fundamental, breath, rate);
+        // The later reeds' colour turns far with the breath: all at once, a slur would burst.
+        voice.coloured = if settings.instrument < 4 || (start && !voice.slurred) {
+            breath
+        } else {
+            let follow = 1.0 - (-1.0 / (COLOUR_SECONDS * ticks_per_second)).exp();
+            voice.coloured + (breath - voice.coloured) * follow
+        };
+        let (body, colour, trim) = settings.radiation(fundamental, voice.coloured, rate);
         voice.radiation[0].set_coefficients(body);
         voice.radiation[1].set_coefficients(colour);
         // A rolled tongue lets the breath through and stops it faster than a note is begun; rapid
@@ -785,6 +918,9 @@ impl Reeds {
             0.42 + 0.58 * (2.0 * breath).min(1.0).powf(0.85)
         };
 
+        let [soft, loud] = cane.breathy;
+        let breathy = soft + (loud - soft) * (2.0 * force(breath)).min(1.0);
+
         // The walls take a little of every round trip, more of it from a long narrow one.
         let reflection = cane.wall - cane.loss * (150.0 / fundamental).sqrt().min(2.0);
         // Where this note begins to sound at all: the mouth pressure at which the reed gives
@@ -795,6 +931,34 @@ impl Reeds {
         // and nearly a sine; it grows as the root of how far over the breath is, and half-way
         // to shutting the reed it is nearly square.
         let returned = reflection * lowpass_gain(pole, turn).powi(2);
+        // A stopped note is damped by the tongue on the reed as well: so much for every trip.
+        let stopping = !blowing && cane.stop > 0.0;
+        voice.let_go = match stopping {
+            true if voice.let_go > 0.0 => voice.let_go,
+            true => voice.mouth.max(1.0e-3),
+            false => 0.0,
+        };
+        voice.hurried &= stopping;
+        voice.loose = if stopping {
+            let follow = 1.0 - (-1.0 / (LOOSENED * ticks_per_second)).exp();
+            voice.loose + (1.0 - voice.loose) * follow
+        } else {
+            0.0
+        };
+        let loop_pole = if stopping {
+            let loose = (LOOSE * fundamental / corner).max(1.0);
+            lowpass_pole(corner * loose.powf(voice.loose), internal)
+        } else {
+            pole
+        };
+        let reflection = if stopping {
+            let trip = if cane.conical { 1.0 } else { 0.5 } / fundamental;
+            let hurry = if voice.hurried { HURRY } else { 1.0 };
+            let stop = cane.stop * hurry * settings.release / RELEASE;
+            reflection * 10.0_f32.powf(-trip / stop.max(1.0e-3))
+        } else {
+            reflection
+        };
         // A cone's missing tip is a second tube the reed drives, and its trip is taken out of
         // the period.
         let tip = if cane.conical {
@@ -849,11 +1013,19 @@ impl Reeds {
             },
             ramp: 1.0 - (-1.0 / (time.max(0.001) * internal)).exp(),
             embouchure,
+            closing: if stopping { 1.0 / voice.let_go } else { 0.0 },
             // Drawn through a low-pass, white noise keeps only the part of its power under
             // the corner; the gain puts the control back where it was for that part.
-            noise: settings.noise * dial(dials::REED_ROUGH, ROUGH) * breath / rough_kept.sqrt(),
+            noise: settings.noise * dial(dials::REED_ROUGH, ROUGH) * breath / rough_kept.sqrt()
+                * breathy,
+            least: if settings.instrument < 4 {
+                f32::MIN
+            } else {
+                0.0
+            },
             rough,
             pole,
+            loop_pole,
             reflection,
             air: lowpass_pole(cane.air_hz, internal),
             conical: cane.conical,
@@ -888,7 +1060,7 @@ impl Reeds {
         // The open end's two filter stages take a little of that time themselves.
         let trips = if cane.conical { 1.0 } else { 0.5 };
         let tip = tip * fundamental / played.max(1.0);
-        let wanted = (trips * internal / played - tip - 2.0 * lowpass_delay(pole, turn))
+        let wanted = (trips * internal / played - tip - 2.0 * lowpass_delay(loop_pole, turn))
             .clamp(3.0, voice.bore.reach());
         let tip = tip.clamp(2.0, voice.tip.reach());
         if start || voice.delay == 0.0 {
@@ -899,6 +1071,9 @@ impl Reeds {
         } else {
             let steps = (TICK * voice.oversampling) as f32;
             voice.delay_step = (wanted - voice.delay) / steps;
+            if cane.poise > 0.0 {
+                voice.delay_step = voice.delay_step.min(STRETCH);
+            }
             voice.tip_step = (tip - voice.tip_delay) / steps;
         }
     }
@@ -968,12 +1143,16 @@ impl Engine for Reeds {
             .lungs
             .start_paced(index, note.pitch, TICK as f32 / rate);
         self.finger(index, note);
+        for voice in self.voices.iter_mut().filter(|voice| !voice.held) {
+            voice.hurried = true;
+        }
         let Some(voice) = self.voices.get_mut(index) else {
             return;
         };
         if !note.stolen {
             voice.clear();
         }
+        voice.hurried = false;
         voice.slurred = note.stolen;
         voice.key = note.pitch;
         voice.velocity = note.velocity;
@@ -1000,8 +1179,15 @@ impl Engine for Reeds {
             voice.gain = voice.wind.gain;
             // A start on a voice still sounding was not tongued; this one was.
             let poised = voice.mouth;
-            voice.tongue(self.settings.cane.seed);
-            voice.mouth = poised;
+            voice.tongue(&self.settings.cane);
+            if self.settings.cane.poise == 0.0 {
+                voice.mouth = poised;
+            }
+            voice.waiting =
+                self.settings.cane.poise > 0.0 && voice.wind.mouth < voice.wind.threshold;
+            if voice.waiting {
+                voice.level = 0.0;
+            }
         }
     }
 
@@ -1010,6 +1196,15 @@ impl Engine for Reeds {
             return false;
         };
         if !voice.sounding {
+            return false;
+        }
+        let (furthest, under) = DOWNWARD;
+        let furthest = if note.pitch < LAST { 0.5 } else { furthest };
+        if self.settings.cane.poise > 0.0
+            && !self.performance.portamento
+            && note.pitch < under
+            && voice.key - note.pitch > furthest
+        {
             return false;
         }
         if (note.pitch - voice.key).abs() >= 0.5 {
@@ -1072,13 +1267,21 @@ impl Engine for Reeds {
                     self.voices[index].spoke = 0;
                 }
                 self.conduct(index, false);
-                if again {
-                    let seed = self.settings.cane.seed;
-                    self.voices[index].tongue(seed);
+                let cane = self.settings.cane;
+                let voice = &mut self.voices[index];
+                if cane.poise > 0.0 && voice.wind.mouth < CLOSED * voice.wind.threshold {
+                    voice.waiting = voice.held;
+                }
+                let begins = voice.waiting && voice.wind.mouth >= voice.wind.threshold;
+                voice.waiting &= !begins;
+                if again || (begins && voice.level < QUIET) {
+                    voice.tongue(&cane);
                 }
             }
         }
         for voice in self.voices.iter_mut().filter(|voice| voice.sounding) {
+            let rise = self.settings.attack.max(0.001) + SWELL / hertz(voice.key);
+            let swell = 1.0 - (-1.0 / (rise * self.rate)).exp();
             let target = voice.pan * width;
             for (to_mid, to_side) in mid.iter_mut().zip(side.iter_mut()).take(frames) {
                 let heard = if voice.oversampling == 2 {
@@ -1091,7 +1294,9 @@ impl Engine for Reeds {
                 let [body, colour] = &mut voice.radiation;
                 let heard = colour.process_sample(body.process_sample(heard));
                 voice.gain += (voice.wind.gain - voice.gain) * self.pan_step;
+                voice.swell += (1.0 - voice.swell) * swell;
                 let heard = voice.blocker.next(heard) * voice.mute.next() * DRIVE * voice.gain;
+                let heard = heard * voice.swell;
                 voice.pan_now += (target - voice.pan_now) * self.pan_step;
                 voice.level = voice.level.max(heard.abs());
                 *to_mid += heard;
