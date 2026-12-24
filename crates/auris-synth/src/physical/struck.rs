@@ -40,7 +40,7 @@ use super::bars::Impact;
 use super::body::{self, Radiator, seeded};
 use super::calibration::dial;
 #[cfg(feature = "physical-calibration")]
-use super::coupled::{ContactMode, CoupledHammer};
+use super::coupled::{Contact, ContactMode, CoupledHammer, Law};
 use super::hammer::{Blow, FELT_GRAIN, Hammer, across_keys, grand};
 use super::piano_radiation::{Blend, PianoRadiation, Sends};
 use super::piano_table;
@@ -2648,7 +2648,16 @@ impl Engine for Struck {
         #[cfg(feature = "physical-calibration")]
         {
             if coupled >= 1.0 {
-                voice.coupled.throw(blow, rate, coupled >= 2.0);
+                let contact = Contact {
+                    limit: 0.014,
+                    clear: 0.000_2,
+                    steps: 14,
+                    law: Law::Midpoint {
+                        seconds: if coupled >= 2.0 { 0.000_35 } else { 0.0 },
+                        weight: 0.5,
+                    },
+                };
+                voice.coupled.throw(blow, contact, 0.0, rate);
             } else {
                 voice.hammer.throw(blow, rate);
                 if piano {

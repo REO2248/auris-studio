@@ -371,8 +371,9 @@ impl Rotors {
         self.ring_driven_with(force, out, |_| 0.0);
     }
 
-    /// Advances the same phasors used for the bridge and returns contact force and displacement.
-    #[cfg(feature = "physical-calibration")]
+    /// Advances every phasor by one sample with `hammer` against them, adding what is heard to
+    /// `out`. Returns the contact force and the displacement of the struck point.
+    #[allow(dead_code)] // Until the first striker outside the piano's calibration build.
     pub(super) fn ring_contact(
         &mut self,
         hammer: &mut super::coupled::CoupledHammer,
