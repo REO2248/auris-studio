@@ -505,12 +505,9 @@ pub(super) fn native_sound(bank: i32, patch: i32) -> Option<NativeSound> {
         5 => (Model::ElectricPiano, &[("instrument", 1.0)]),
         6 => (Model::Harpsichord, &[]),
         7 => (Model::ElectricPiano, &[("instrument", 2.0)]),
-        // Celesta and glockenspiel are steel bars; a music box and a kalimba are tongues of
-        // metal held at one end, which is the tine.
-        8 => (
-            Model::Mallet,
-            &[("bar", 3.0), ("hardness", 0.3), ("body", 0.9)],
-        ),
+        // A celesta is steel plates under felt hammers and a glockenspiel is steel bars; a music
+        // box and a kalimba are tongues of metal held at one end, which is the tine.
+        8 => (Model::Mallet, &[("bar", 6.0)]),
         9 => (Model::Mallet, &[("bar", 3.0), ("hardness", 0.8)]),
         10 => (
             Model::Mallet,

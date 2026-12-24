@@ -679,14 +679,27 @@ pub fn factory_sound_families() -> &'static [SoundFamily] {
                         "Glockenspiel",
                         &[("bar", 3.0), ("hardness", 0.8), ("level", -11.5)],
                     ),
+                    ("Celesta", &[("bar", 6.0)]),
                     (
-                        "Celesta",
+                        "Worn celesta",
                         &[
-                            ("bar", 3.0),
-                            ("hardness", 0.3),
-                            ("body", 0.95),
-                            ("release", 0.45),
-                            ("level", -16.5),
+                            ("bar", 6.0),
+                            ("hardness", 0.6),
+                            ("key_noise", 0.8),
+                            ("release", 0.5),
+                            ("level", -13.2),
+                        ],
+                    ),
+                    (
+                        "Dream celesta",
+                        &[
+                            ("bar", 6.0),
+                            ("hardness", 0.15),
+                            ("body", 0.5),
+                            ("decay", 2.2),
+                            ("release", 1.2),
+                            ("key_noise", 0.3),
+                            ("level", -9.9),
                         ],
                     ),
                     (
@@ -1327,7 +1340,8 @@ mod tests {
             "Baritone saxophone" => 41,
             "Piccolo" => 86,
             "Tuba" => 36,
-            "Glockenspiel" | "Celesta" | "Music box" | "Toy piano" => 72,
+            "Glockenspiel" | "Celesta" | "Worn celesta" | "Dream celesta" | "Music box"
+            | "Toy piano" => 72,
             _ => auris_synth::level_reference::register(id),
         }
     }

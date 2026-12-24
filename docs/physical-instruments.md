@@ -41,7 +41,7 @@ that wave sample by sample.
 | Harp | A gut or nylon string for every note, plucked open near its middle by a fingertip, on a long soundboard; left to ring | Fingertip hardness, pluck position, decay, damping, body, release (a hand laid back on the strings; at its top the notes ring on), technique, pedal noise, hand noise |
 | Folk Plucked | Silk/nylon koto over a long paulownia body, skin-covered shamisen with passive sawari buzz ridge, or small-bodied nylon ukulele | Instrument (Koto, Shamisen, Ukulele), pluck hardness, pluck position, decay, damping, sawari buzz, body resonance, bachi & pick click, release, technique |
 | Sitar & Banjo | Parabolic jawari bridge rolling contact with sympathetic taraf & chikari strings over a gourd, circular stretched-membrane banjo with 5th drone string, or paired-course fretless oud | Instrument (Sitar, Banjo, Oud), pluck hardness, pluck position, decay, damping, jawari buzz, sympathetic & drone, body & head, mizrab & pick click, release, technique |
-| Mallet | A bar over a resonator tube or wooden box: marimba, vibraphone, xylophone, glockenspiel, celesta tine, or cantilevered toy piano rod | Bar, mallet hardness, strike position, tubes, tremolo, and on the vibraphone pedal noise and motor noise |
+| Mallet | A bar over a resonator tube or wooden box: marimba, vibraphone, xylophone, glockenspiel, or cantilevered toy piano rod; or a celesta, felt hammers on steel plates over their boxes | Bar, mallet hardness, strike position, tubes, tremolo, on the vibraphone pedal noise and motor noise, and on the celesta key noise and pedal noise |
 | Handpan | Tuned 1 : 2 : 3 dimpled steel dome with Helmholtz Gu port and adjacent-field bloom, slit tongue drum, or struck and wet-finger rubbed glass harp | Instrument (Handpan, Tongue Drum, Glass Harp), hardness, strike position, decay, damping, sympathetic bloom, warble, release, technique (Struck, Rubbed) |
 | Bell | Paired modes that beat as they ring: a cast bell, a tubular bell, a handbell, a singing bowl (struck or rim-rubbed) | Bell, hardness, where round the rim it is struck, warble, technique |
 | Timpani | A head whose modes the kettle's air brings to a fifth, an octave and a tenth over the note, struck with felt, once or in a roll | Mallet hardness, how far in from the rim it lands, decay, damping, release, technique, roll rate |
@@ -180,6 +180,13 @@ Some of what these do is worth knowing before you hear it.
   soft one is started with a little more breath than it is held with, or it would take most
   of a second to speak. The breath in the tone is rough the way a recorded clarinet's is,
   about 33 dB under the tone at every dynamic and falling away above a kilohertz.
+- **A celesta's plate and box ring as one.** It is a keyboard of steel plates, each over a wooden
+  box tuned to it, struck from above by felt hammers. The box makes the note about twenty
+  decibels louder, takes a few hundredths of a second to fill in the bass, and halves the ring.
+  **Resonator Tubes** opens the box, **Mallet Hardness** is the felt, **Key Noise** the knock of
+  the action and **Pedal Noise** the damper rail. A key struck again under the pedal strikes the
+  plate that is already ringing. Felt, hammer mass and box size are guesses; the pedal's knocks
+  were never measured.
 - **Loud brass is brighter because the wave steepens on its way to the bell.** Sound travels a
   little faster where the air is compressed, so down the length of a tube the crest of a loud
   wave gains on the trough ahead of it; a quiet note reaches the bell as it left the lips and a
@@ -393,7 +400,7 @@ instrument named:
 | Programs | Instrument |
 | --- | --- |
 | 0–3, 6–7 | Piano; 3 is the honky-tonk, 6–7 a hard short attack |
-| 8–13, 108 | Mallet: celesta and glockenspiel on steel bars, music box and kalimba on tines, vibraphone, marimba, xylophone |
+| 8–13, 108 | Mallet: celesta on its boxed plates, glockenspiel on steel bars, music box and kalimba on tines, vibraphone, marimba, xylophone |
 | 14, 112 | Bell: tubular bells, handbell |
 | 15 | Hammered Strings |
 | 24–25 | Guitar: nylon, steel |

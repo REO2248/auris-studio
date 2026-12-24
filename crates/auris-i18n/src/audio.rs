@@ -273,6 +273,8 @@ const PLUGIN_NAMES: &[(&str, &str)] = &[
     ("Glockenspiel", "グロッケンシュピール"),
     ("Celesta", "チェレスタ"),
     ("Kalimba", "カリンバ"),
+    ("Worn celesta", "使い込んだチェレスタ"),
+    ("Dream celesta", "夢のチェレスタ"),
     ("Music box", "オルゴール"),
     ("Recorder", "リコーダー"),
     ("Hard mallet", "ハードマレット"),
@@ -575,8 +577,8 @@ const PLUGIN_DESCRIPTIONS: &[(&str, &str)] = &[
         "弦をはじくベース。ピックアップの音とアップライトの胴の音を切り替え可能",
     ),
     (
-        "Marimba, vibraphone, xylophone, glockenspiel: tuned bars, struck",
-        "共鳴管の上に並べた音板をマレットで叩く鍵盤打楽器。マリンバからオルゴールまで",
+        "Marimba, vibraphone, xylophone, glockenspiel, celesta: tuned bars, struck",
+        "音板をマレットやハンマーで叩く鍵盤打楽器。マリンバからチェレスタ、オルゴールまで",
     ),
     (
         "Struck shells and tubes: paired modes that beat as they ring",

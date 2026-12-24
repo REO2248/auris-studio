@@ -44,7 +44,7 @@ combined with effects and saved as a new user sound.
 | Electric guitar | Clean electric guitar, Warm electric guitar, Bright electric guitar, Guitar harmonics |
 | Bass | Finger bass, Pick bass, Muted bass, Upright bass, Slap bass |
 | Bell | Classic bell, Soft bell, Bright bell, Tubular bells, Handbell, Singing bowl |
-| Mallet | Marimba, Vibraphone, Xylophone, Glockenspiel, Kalimba, Music box, Hard mallet, Muted mallet |
+| Mallet | Marimba, Vibraphone, Xylophone, Glockenspiel, Celesta, Worn celesta, Dream celesta, Kalimba, Music box, Hard mallet, Muted mallet |
 | Reed winds | Clarinet, Soft clarinet, Breathy clarinet |
 | Hammered strings | Hammered dulcimer, Bright dulcimer, Muted dulcimer |
 | Whistles | Tin whistle, Soft whistle, Airy whistle, Recorder |
