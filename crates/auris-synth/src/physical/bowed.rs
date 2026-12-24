@@ -48,6 +48,8 @@
 //! milliseconds from the next, a seat apart. And a section is not one instrument: a low note
 //! is played on a cello or a bass and sounds through that body, whose resonances are a
 //! violin's scaled down.
+//!
+//! A **mute** is a weight on the bridge between the strings and that body: [`sordino`].
 
 use std::borrow::Cow;
 use std::f32::consts::{PI, TAU};
@@ -66,6 +68,12 @@ use super::{
 use crate::ParamBank;
 use crate::players::Players;
 
+#[cfg(test)]
+mod measures;
+mod sordino;
+
+use sordino::{Kind, Sordino};
+
 const P_POSITION: u32 = 0;
 const P_DAMPING: u32 = 1;
 const P_BODY: u32 = 2;
@@ -80,6 +88,7 @@ const P_INSTRUMENT: u32 = 10;
 const P_TECHNIQUE: u32 = 11;
 const P_CHANGES: u32 = 12;
 const P_FINGER_NOISE: u32 = 13;
+const P_MUTE: u32 = 14;
 
 /// How hard a finger coming down under a slur knocks the string, and one coming off plucks
 /// it, at the Finger Noise control's middle, in the string's units of velocity. Not measured.
@@ -339,6 +348,13 @@ const INSTRUMENTS: &[Cow<'static, str>] = &[
     Cow::Borrowed("Contrabass"),
 ];
 
+const MUTES: &[Cow<'static, str>] = &[
+    Cow::Borrowed("Off"),
+    Cow::Borrowed("Concert Mute"),
+    Cow::Borrowed("Practice Mute"),
+    Cow::Borrowed("Light Mute"),
+];
+
 /// Body spec and frequency scale for violin, viola, cello and contrabass.
 const BODIES: [(&body::BodySpec, f32); 4] = [
     (&body::VIOLIN, 1.0),
@@ -439,6 +455,12 @@ pub(super) fn descriptors() -> Vec<ParamDescriptor> {
             .with_description(
                 "Left-hand finger tap and string contact noise on slurred note changes.",
             ),
+        ParamDescriptor::new(P_MUTE, "mute", "Mute", 0.0, 3.0, 0.0)
+            .with_choices(MUTES)
+            .with_description(
+                "Weight on the bridge: a concert mute veils the sound, a heavy practice mute \
+                 makes it very quiet, a light mute only softens the top.",
+            ),
     ]
 }
 
@@ -459,6 +481,7 @@ struct Settings {
     changes: bool,
     /// How hard a finger knocks or plucks the string under a slur, as its tap's push.
     finger: f32,
+    mute: Kind,
 }
 
 /// The force rosin puts on a string, in the string's own units of velocity.
@@ -959,6 +982,13 @@ impl Default for Voice {
     }
 }
 
+impl Voice {
+    /// Whether nothing of this voice has been heard yet, or any more.
+    fn is_silent(&self) -> bool {
+        !self.sounding || self.age == 0 && self.declick_mid.value == 0.0
+    }
+}
+
 /// The body a note at `pitch` sounds through when the section seats itself.
 fn register(pitch: f32) -> usize {
     match pitch as i32 {
@@ -1014,6 +1044,8 @@ pub(super) struct Bowed {
     performance: Performance,
     voices: Vec<Voice>,
     bodies: [Radiator; 4],
+    /// What is on the bridges.
+    sordino: Sordino,
     pan_step: f32,
     /// Expression as the bows follow it.
     expression: f32,
@@ -1031,6 +1063,7 @@ impl Bowed {
             performance: Performance::default(),
             voices: Vec::new(),
             bodies: Default::default(),
+            sordino: Sordino::default(),
             pan_step: 1.0,
             expression: 1.0,
             desks: Players::default(),
@@ -1509,6 +1542,7 @@ impl Engine for Bowed {
         for (body, (spec, scale)) in self.bodies.iter_mut().zip(BODIES) {
             body.prepare(spec, scale, rate);
         }
+        self.sordino.prepare(rate);
         self.pan_step = 1.0 - (-1.0 / (0.010 * rate)).exp();
         self.reset();
     }
@@ -1535,6 +1569,7 @@ impl Engine for Bowed {
         for body in &mut self.bodies {
             body.reset();
         }
+        self.sordino.reset(self.settings.mute);
         self.expression = self.performance.expression;
     }
 
@@ -1556,6 +1591,7 @@ impl Engine for Bowed {
                 let control = 2.0 * params.at(P_FINGER_NOISE);
                 FINGER_TAP * control * control
             },
+            mute: Kind::from_value(params.at(P_MUTE)),
         };
         let at = self.bowed_at();
         for voice in self.voices.iter_mut().filter(|voice| voice.sounding) {
@@ -1891,6 +1927,8 @@ impl Engine for Bowed {
             for body in &mut self.bodies {
                 body.tick();
             }
+            let silent = self.voices.iter().all(Voice::is_silent);
+            self.sordino.tick(self.settings.mute, silent);
             for index in 0..self.voices.len() {
                 if !self.voices[index].sounding {
                     continue;
@@ -1972,6 +2010,7 @@ impl Engine for Bowed {
                 }
             }
         }
+        self.sordino.process(&mut buses, frames);
         for ((body, bus), used) in self.bodies.iter_mut().zip(buses.iter_mut()).zip(used) {
             let [bus_mid, bus_side] = bus;
             let (bus_mid, bus_side) = (&mut bus_mid[..frames], &mut bus_side[..frames]);
