@@ -345,7 +345,7 @@ impl Model {
             Self::ElectricGuitar => "Steel strings under a magnetic pickup, before the amplifier",
             Self::Bass => "Plucked bass strings under a pickup or on an upright's body",
             Self::Violin => {
-                "Bowed strings — violin, viola, cello, contrabass: stick-slip friction, a section"
+                "Bowed strings — violin, viola, cello, contrabass, acoustic or electric: stick-slip friction, a section"
             }
             Self::Erhu => {
                 "Erhu, morin khuur, hurdy-gurdy: a bow on a skin, on hair, and a wheel with its drones"

@@ -420,6 +420,24 @@ const PLUGIN_NAMES: &[(&str, &str)] = &[
     ("Woodblock", "ウッドブロック"),
     ("Jazz brush kit", "ジャズ・ブラシキット"),
     ("Orchestral percussion kit", "オーケストラ打楽器キット"),
+    ("Electric violin", "エレクトリックバイオリン"),
+    ("Electric viola", "エレクトリックビオラ"),
+    ("Electric cello", "エレクトリックチェロ"),
+    ("Electric upright bass", "エレクトリックアップライトベース"),
+    (
+        "Electric upright pizzicato",
+        "エレクトリックアップライトベース（ピチカート）",
+    ),
+    (
+        "Electric violin pizzicato",
+        "エレクトリックバイオリン（ピチカート）",
+    ),
+    ("Muted strings", "弱音器付きストリングス"),
+    ("Light mute strings", "軽いミュートのストリングス"),
+    ("Practice mute violin", "練習用ミュートのバイオリン"),
+    ("Large string section", "大編成ストリングス"),
+    ("Frame nylon guitar", "フレームナイロンギター"),
+    ("Frame steel guitar", "フレームスチールギター"),
 ];
 
 /// Japanese versions of the one-line descriptions shown in the plugin browser.
@@ -553,8 +571,8 @@ const PLUGIN_DESCRIPTIONS: &[(&str, &str)] = &[
         "曲のコードやキーに調弦した弦が、同じ音程の音に共鳴して鳴り続ける",
     ),
     (
-        "Bowed strings — violin, viola, cello, contrabass: stick-slip friction, a section",
-        "弓と弦の摩擦で鳴らす弦楽器。奏者の人数、弓圧と位置、楽器ごとの胴を再現",
+        "Bowed strings — violin, viola, cello, contrabass, acoustic or electric: stick-slip friction, a section",
+        "擦弦楽器（バイオリン・ビオラ・チェロ・コントラバス、アコースティックとエレクトリック）。弓と弦の摩擦と、奏者の集まり",
     ),
     (
         "Felt hammers on bridge-coupled unison strings, with dampers and a soundboard",
@@ -1122,6 +1140,10 @@ const PARAMETERS: &[(&str, &str)] = &[
     ("Stick Hardness", "バチ・スティックの硬さ"),
     ("Shell & Noise", "胴鳴り・打撃ノイズ"),
     ("Kit Style", "キット奏法スタイル"),
+    ("Body Simulation", "胴シミュレーション"),
+    ("Pickup Low Cut", "ピックアップ低域カット"),
+    ("Pickup Bass", "ピックアップ低音"),
+    ("Pickup Treble", "ピックアップ高音"),
 ];
 
 /// The short names the progression pickers show, keyed on the catalogue's own name.
@@ -1485,6 +1507,13 @@ const CHOICES: &[(&str, &str)] = &[
     ("A", "A"),
     ("A#", "A#"),
     ("B", "B"),
+    ("Electric Violin", "エレクトリックバイオリン"),
+    ("Electric Viola", "エレクトリックビオラ"),
+    ("Electric Cello", "エレクトリックチェロ"),
+    ("Electric Upright Bass", "エレクトリックアップライトベース"),
+    ("Concert Mute", "演奏会用ミュート"),
+    ("Practice Mute", "練習用ミュート"),
+    ("Light Mute", "軽いミュート"),
 ];
 
 const PARAMETER_DESCRIPTIONS: &[(&str, &str)] = &[
@@ -1724,8 +1753,8 @@ const PARAMETER_DESCRIPTIONS: &[(&str, &str)] = &[
         "同時に演奏する弦楽器の人数です（1 でソロ、増やすとアンサンブル編成になります）。",
     ),
     (
-        "Bowed string body model (Auto by register, Violin, Viola, Cello, or Contrabass).",
-        "擦弦楽器のボディモデルを選びます（音域自動・ヴァイオリン・ヴィオラ・チェロ・コントラバス）。",
+        "Bowed string body model (Auto by register, Violin, Viola, Cello, or Contrabass), or an electric one: a string on a frame, heard through its pickup.",
+        "擦弦楽器のボディモデルを選びます（音域自動・ヴァイオリン・ヴィオラ・チェロ・コントラバス）。エレクトリックは胴のないフレームに張った弦を、ピックアップを通して鳴らします。",
     ),
     (
         "Playing technique: Arco (bowed), Pizzicato (plucked), or Tremolo.",
@@ -2359,6 +2388,26 @@ const PARAMETER_DESCRIPTIONS: &[(&str, &str)] = &[
     (
         "Stick plays the standard drum kit, Brush excites coated heads and cymbals with fanned wire bristles and snare sweeps, Orchestra voices a concert bass drum, concert snare, hand piatti and timpani-tuned toms.",
         "スティックは標準ドラムキット、ワイヤーブラシは散開した金属線のアタックとスネア擦りスウィッシュ、オーケストラ打楽器はコンサートバスドラム（グランカッサ）・コンサートスネア・合わせシンバル（ピアッティ）・ティンパニ調律タムに切り替えます。",
+    ),
+    (
+        "Weight on the bridge: a concert mute veils the sound, a heavy practice mute makes it very quiet, a light mute only softens the top. Acoustic instruments only.",
+        "駒に付けるおもりです。演奏会用は音をやわらかく曇らせ、重い練習用は音をとても小さくし、軽いものは高域だけを和らげます。アコースティック楽器にだけ効きます。",
+    ),
+    (
+        "How much of an acoustic body is mixed with the bare pickup. Electric instruments only.",
+        "ピックアップの音に混ぜる、アコースティックの胴の響きの割合です。エレクトリック楽器にだけ効きます。",
+    ),
+    (
+        "Below this the pickup loses its bottom in the preamplifier. Electric instruments only.",
+        "この周波数より下で、プリアンプにつないだピックアップの低音が減ります。エレクトリック楽器にだけ効きます。",
+    ),
+    (
+        "Preamplifier bass, around 150 Hz. Electric instruments only.",
+        "プリアンプの低音（150 Hz 付近）です。エレクトリック楽器にだけ効きます。",
+    ),
+    (
+        "Preamplifier treble, around 3 kHz. Electric instruments only.",
+        "プリアンプの高音（3 kHz 付近）です。エレクトリック楽器にだけ効きます。",
     ),
 ];
 

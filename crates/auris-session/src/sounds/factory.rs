@@ -116,6 +116,88 @@ pub fn factory_sound_families() -> &'static [SoundFamily] {
                         ],
                     ),
                     (
+                        "Electric violin",
+                        &[
+                            ("instrument", 5.0),
+                            ("players", 1.0),
+                            ("legato", 1.0),
+                            ("vibrato", 0.45),
+                            ("level", -9.7),
+                        ],
+                    ),
+                    (
+                        "Electric viola",
+                        &[
+                            ("instrument", 6.0),
+                            ("players", 1.0),
+                            ("legato", 1.0),
+                            ("vibrato", 0.4),
+                            ("level", -13.9),
+                        ],
+                    ),
+                    (
+                        "Electric cello",
+                        &[
+                            ("instrument", 7.0),
+                            ("players", 1.0),
+                            ("legato", 1.0),
+                            ("vibrato", 0.4),
+                            ("level", -11.9),
+                        ],
+                    ),
+                    (
+                        "Electric upright bass",
+                        &[
+                            ("instrument", 8.0),
+                            ("players", 1.0),
+                            ("legato", 1.0),
+                            ("vibrato", 0.2),
+                            ("release", 0.35),
+                            ("bow_response", 0.06),
+                            ("level", -13.9),
+                        ],
+                    ),
+                    (
+                        "Electric upright pizzicato",
+                        &[
+                            ("instrument", 8.0),
+                            ("players", 1.0),
+                            ("technique", 1.0),
+                            ("release", 0.35),
+                            ("vibrato", 0.15),
+                            ("level", -17.0),
+                        ],
+                    ),
+                    (
+                        "Electric violin pizzicato",
+                        &[
+                            ("instrument", 5.0),
+                            ("players", 1.0),
+                            ("technique", 1.0),
+                            ("level", -8.2),
+                        ],
+                    ),
+                    (
+                        "Muted strings",
+                        &[("mute", 1.0), ("players", 12.0), ("level", -11.9)],
+                    ),
+                    ("Light mute strings", &[("mute", 3.0), ("level", -10.2)]),
+                    (
+                        "Practice mute violin",
+                        &[
+                            ("instrument", 1.0),
+                            ("players", 1.0),
+                            ("legato", 1.0),
+                            ("mute", 2.0),
+                            ("vibrato", 0.35),
+                            ("level", 4.5),
+                        ],
+                    ),
+                    (
+                        "Large string section",
+                        &[("players", 16.0), ("level", -11.8)],
+                    ),
+                    (
                         "Viola",
                         &[
                             ("instrument", 2.0),
@@ -415,6 +497,28 @@ pub fn factory_sound_families() -> &'static [SoundFamily] {
                             ],
                         ),
                         ("Piezo guitar", &[("pickup", 1.0), ("level", -15.5)]),
+                        (
+                            "Frame nylon guitar",
+                            &[
+                                ("hardness", 0.06),
+                                ("position", 0.28),
+                                ("pickup", 1.0),
+                                ("body", 0.1),
+                                ("level", -12.5),
+                            ],
+                        ),
+                        (
+                            "Frame steel guitar",
+                            &[
+                                ("hardness", 0.45),
+                                ("position", 0.22),
+                                ("decay", 14.5),
+                                ("damping", 0.08),
+                                ("pickup", 1.0),
+                                ("body", 0.1),
+                                ("level", -14.1),
+                            ],
+                        ),
                     ],
                 ),
                 &[(
@@ -1333,8 +1437,10 @@ mod tests {
     /// the low strings and the bass choir lower, the small steel bars higher.
     fn patch_register(name: &str, id: &str) -> u8 {
         match name {
-            "Contrabass" => 36,
-            "Cello" | "Bass choir" | "Trombone" | "Bassoon" | "Morin khuur" => 48,
+            "Contrabass" | "Electric upright bass" | "Electric upright pizzicato" => 36,
+            "Electric cello" | "Cello" | "Bass choir" | "Trombone" | "Bassoon" | "Morin khuur" => {
+                48
+            }
             "Tenor saxophone" | "Growl tenor sax" => 53,
             "Soprano saxophone" => 67,
             "Baritone saxophone" => 41,

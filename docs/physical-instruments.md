@@ -36,7 +36,7 @@ that wave sample by sample.
 | Guitar | Plucked strings moving in two directions at once, on a box with an air resonance and a top plate; the open strings nobody is playing answer through the bridge | Pick hardness, pluck position, damping, body, pickup blend (box to saddle), technique |
 | Electric Guitar | Steel strings under a magnet, before the amplifier | Pick and pickup position, tone, pickup Q, decay per octave, technique |
 | Bass | Plucked bass strings under a pickup, or on an upright's body; slapped, a thumb thrown at the string and the frets the string comes down on | Hardness, position, body (zero is electric, one is upright), tone, technique |
-| Strings | Each player a string under a bow whose rosin grips and lets go; a section of one to four players; violin, viola, cello and bass bodies | Bow pressure, speed, position and response, players, instrument, vibrato, legato, technique, bow changes, finger noise |
+| Strings | Each player a string under a bow whose rosin grips and lets go; a section of one to sixteen players; violin, viola, cello and bass bodies, or an electric frame heard by its pickup | Bow pressure, speed, position and response, players, instrument, mute, vibrato, legato, technique, bow changes, finger noise; on the electric ones body simulation and the pickup's low cut, bass and treble |
 | Folk Bowed | Skin-covered hexagonal erhu with qianjin slide, horsehair morin khuur, or wheel-rubbed hurdy-gurdy with drones and buzzing chien bridge | Instrument (Erhu, Morin Khuur, Hurdy-Gurdy), bow pressure, speed, position, damping, body & skin, chien & rosin grit, sympathetic & drone, vibrato, slide time, legato, technique |
 | Harp | A gut or nylon string for every note, plucked open near its middle by a fingertip, on a long soundboard; left to ring | Fingertip hardness, pluck position, decay, damping, body, release (a hand laid back on the strings; at its top the notes ring on), technique, pedal noise, hand noise |
 | Folk Plucked | Silk/nylon koto over a long paulownia body, skin-covered shamisen with passive sawari buzz ridge, or small-bodied nylon ukulele | Instrument (Koto, Shamisen, Ukulele), pluck hardness, pluck position, decay, damping, sawari buzz, body resonance, bachi & pick click, release, technique |
@@ -138,6 +138,18 @@ Some of what these do is worth knowing before you hear it.
   staggered vibrato bloom so a section sounds like distinct wooden instruments rather than copies
   of one. With **Instrument** on Section, a low note is played on a cello or a bass and sounds
   through that body.
+- **A section can have sixteen players.** Up to four are each computed. Above that three are
+  computed and the others follow them, each with a tuning, a vibrato and an entry of their own.
+- **A mute is a weight on the bridge.** It hangs on the bridge as a mass on a spring, so it lifts
+  the lowest notes a little and takes the top off. The concert, practice and light mutes were
+  fitted to measurements on violins. No measurement on a viola, cello or bass was found: theirs
+  are derived.
+- **An electric string has no body.** The electric violin, viola, cello and upright bass are the
+  same bowed strings on a frame that takes next to nothing from them, heard by a pickup under the
+  bridge. Let go or plucked they ring much longer than on a wooden box. **Body Simulation** mixes
+  in the acoustic instrument's body; at zero you hear the bare pickup, which is what an amplifier
+  wants. The levels and decays were set from the recordings of one electric bass; the violin,
+  viola and cello carry its behaviour over and are guesses to that extent.
 - **The bow does not stay where it is put.** Where the hair meets the string decides which
   partials it drives: a string bowed at an eleventh of its length from the bridge is barely
   driven at its eleventh and twenty-second partials, so a bow held still carves the same notches

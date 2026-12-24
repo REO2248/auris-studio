@@ -38,9 +38,9 @@ combined with effects and saved as a new user sound.
 
 | Basic instrument | Starting patches |
 | --- | --- |
-| Strings | String section, Violin, Viola, Cello, Contrabass, Pizzicato strings, Tremolo strings, Sul ponticello, Sul tasto |
+| Strings | String section, Violin, Viola, Cello, Contrabass, Pizzicato strings, Tremolo strings, Sul ponticello, Sul tasto, Electric violin, Electric viola, Electric cello, Electric upright bass, Electric upright pizzicato, Electric violin pizzicato, Muted strings, Light mute strings, Practice mute violin, Large string section |
 | Piano | Grand piano, Felt piano, Bright piano |
-| Guitar | Acoustic guitar, Nylon guitar, Steel guitar, Muted guitar, Piezo guitar |
+| Guitar | Acoustic guitar, Nylon guitar, Steel guitar, Muted guitar, Piezo guitar, Frame nylon guitar, Frame steel guitar |
 | Electric guitar | Clean electric guitar, Warm electric guitar, Bright electric guitar, Guitar harmonics |
 | Bass | Finger bass, Pick bass, Muted bass, Upright bass, Slap bass |
 | Bell | Classic bell, Soft bell, Bright bell, Tubular bells, Handbell, Singing bowl |
