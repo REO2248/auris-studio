@@ -65,7 +65,9 @@ mod bells;
 pub(crate) mod body;
 mod bowed;
 mod brass;
-#[cfg(feature = "physical-calibration")]
+#[allow(dead_code)] // Registered as a model once a section of it is built.
+mod concert;
+#[allow(dead_code)] // The percussion that uses the rest of it is on its way.
 mod coupled;
 mod eastern_bowed;
 mod epiano;
