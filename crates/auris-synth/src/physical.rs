@@ -48,8 +48,8 @@ use auris_core::motion::{
 };
 use auris_core::param::db_to_gain;
 use auris_core::{
-    AudioBuffer, Instrument, NoteEvent, ParamDescriptor, ParamId, ParamUnit, Parameterized,
-    PluginCategory, PluginDescriptor, PrepareContext, ProcessContext,
+    AudioBuffer, DrumMap, Instrument, NoteEvent, ParamDescriptor, ParamId, ParamUnit,
+    Parameterized, PluginCategory, PluginDescriptor, PrepareContext, ProcessContext,
 };
 
 use crate::observe::recent_voices;
@@ -465,6 +465,19 @@ impl Model {
         )
     }
 
+    /// Whether the keys choose sounds rather than pitches: a percussion kit, which reports
+    /// itself as a drum instrument and brings the [`drum_map`](Self::drum_map) of its pads.
+    pub fn is_kit(self) -> bool {
+        self.drum_map().is_some()
+    }
+
+    /// A kit's authored map: a named lane for every pad, and the roles a written beat plays,
+    /// a kick among them. `None` for an instrument whose keys are pitches, as all of them are
+    /// so far.
+    pub fn drum_map(self) -> Option<DrumMap> {
+        None
+    }
+
     /// What a frontend draws this instrument's bodies as.
     pub const fn geometry(self) -> MotionGeometry {
         match self {
@@ -806,6 +819,12 @@ pub(crate) trait Engine: Send {
 
     /// Reads the instrument's controls, after any of them has changed and before the first note.
     fn configure(&mut self, params: &ParamBank);
+
+    /// Whether `key` sounds at all. A kit has keys with no pad under them, and one of those
+    /// must not take a voice from a cymbal still ringing.
+    fn answers(&self, _key: u8) -> bool {
+        true
+    }
 
     /// Starts `note` on `voice`.
     fn start(&mut self, voice: usize, note: &Note, quality: Quality);
@@ -1446,6 +1465,11 @@ impl Physical {
 
     /// Starts a note on a voice of its own, as the line where there is one.
     fn strike(&mut self, key: u8, pitch: f32, velocity: f32) {
+        if !self.engine.answers(key) {
+            // The touch was for this note, not for whichever sounds next.
+            self.touch = None;
+            return;
+        }
         let Some(assignment) = self.allocator.note_on(key, velocity) else {
             return;
         };
@@ -1762,7 +1786,11 @@ impl Instrument for Physical {
             self.model.id(),
             self.model.name(),
             self.model.description(),
-            PluginCategory::Synth,
+            if self.model.is_kit() {
+                PluginCategory::Drum
+            } else {
+                PluginCategory::Synth
+            },
         )
     }
 

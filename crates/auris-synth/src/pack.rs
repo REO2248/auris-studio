@@ -69,6 +69,7 @@ impl PluginPack for SynthPack {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::kick;
     use auris_core::{
         AudioBuffer, Instrument, NoteEvent, PluginCategory, PrepareContext, ProcessContext,
     };
@@ -87,9 +88,9 @@ mod tests {
             .collect()
     }
 
-    /// A kit whose keys are pads, so that middle C is not one of them.
-    fn kit_with_pads(id: &str) -> bool {
-        crate::authored_drum_map(id).is_some()
+    /// A key that sounds: middle C, or the kick of a kit whose keys are pads.
+    fn a_key(id: &str) -> u8 {
+        kick(id).unwrap_or(60)
     }
 
     fn note_on(frame: u32, pitch: u8) -> NoteEvent {
@@ -246,11 +247,7 @@ mod tests {
             let mut instrument = registry.create_instrument(&id).unwrap();
             instrument.prepare(&PrepareContext::new(44_100.0, 256, 2));
             let mut buffer = AudioBuffer::stereo(256, 44_100.0);
-            let events = [auris_core::NoteEvent::note_on(
-                8,
-                if kit_with_pads(&id) { 36 } else { 60 },
-                0.8,
-            )];
+            let events = [auris_core::NoteEvent::note_on(8, a_key(&id), 0.8)];
             let ctx = ProcessContext::realtime(44_100.0, 256, 0, 120.0, true);
             instrument.process(&events, &mut buffer, &ctx);
 
@@ -292,7 +289,7 @@ mod tests {
         // single-channel bus is a real configuration, and indexing channel 1 would panic.
         for (id, mut instrument) in every_instrument() {
             instrument.prepare(&PrepareContext::new(48_000.0, 512, 1));
-            let pitch = if kit_with_pads(&id) { 36 } else { 60 };
+            let pitch = a_key(&id);
             let rendered = render(instrument.as_mut(), 512, 512, 1, &[note_on(0, pitch)]);
             assert_eq!(rendered.len(), 512);
             assert!(peak(&rendered) > 0.0, "{id} was silent on a mono buffer");
@@ -309,7 +306,7 @@ mod tests {
         // produce an empty range, and the event still has to land on its own frame.
         for (id, mut instrument) in every_instrument() {
             instrument.prepare(&PrepareContext::new(48_000.0, 512, 2));
-            let pitch = if kit_with_pads(&id) { 36 } else { 60 };
+            let pitch = a_key(&id);
             // Three hundred frames, not a handful: a pipe is silent until its first wave
             // has been down the bore, a couple of milliseconds after the breath starts.
             let rendered = render(instrument.as_mut(), 300, 1, 2, &[note_on(3, pitch)]);

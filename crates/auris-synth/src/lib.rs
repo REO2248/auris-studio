@@ -139,6 +139,7 @@ pub fn is_drum_kit(id: &str) -> bool {
         || id == BotanicalKit::ID
         || id == NoiseDrum::ID
         || ElectroStyle::from_id(id).is_some()
+        || Model::from_id(id).is_some_and(Model::is_kit)
 }
 
 /// The map a drum track playing one of this crate's kits starts with, or `None` for an
@@ -180,6 +181,9 @@ pub fn authored_drum_map(id: &str) -> Option<auris_core::DrumMap> {
             (DrumRole::Crash, 49),
             (DrumRole::Tom, 47),
         ]));
+    }
+    if let Some(model) = Model::from_id(id) {
+        return model.drum_map();
     }
     ElectroStyle::from_id(id).map(|_| electro_drum_map())
 }

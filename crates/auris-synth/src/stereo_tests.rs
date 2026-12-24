@@ -68,7 +68,8 @@ fn placement(left: &[f32], right: &[f32]) -> f64 {
 
 #[test]
 fn every_note_sits_where_its_instrument_puts_it_at_every_width() {
-    for model in Model::ALL {
+    // A kit seats each pad where it stands, not along its keys.
+    for model in Model::ALL.into_iter().filter(|model| !model.is_kit()) {
         let (low, high) = range(model);
         for width in [0.5_f32, 1.0, 2.0] {
             for pitch in [low, high] {

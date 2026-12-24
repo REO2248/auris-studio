@@ -133,7 +133,7 @@ mod tests {
         assert!(!observer.due(100, 48_000.0));
     }
 
-    use crate::test_support::{Rig, count_allocations};
+    use crate::test_support::{Rig, count_allocations, kick};
     use crate::{
         BoomBass, BoomPatch, Chiptune, Choir, DrumKit, ElectroKit, ElectroStyle, Fm2, Model,
         Physical,
@@ -171,7 +171,10 @@ mod tests {
     #[test]
     fn every_physical_model_publishes_its_spectrum_and_what_drives_it() {
         for model in Model::ALL {
-            let pitch = if model == Model::Bass { 40 } else { 67 };
+            let pitch = match model {
+                Model::Bass => 40,
+                _ => kick(model.id()).unwrap_or(67),
+            };
             let mut rig = Rig::new(Box::new(Physical::new(model)), 48_000.0, 256, 2);
             let monitor = rig.instrument.motion_monitor().expect("a body to observe");
             monitor.watch(true);

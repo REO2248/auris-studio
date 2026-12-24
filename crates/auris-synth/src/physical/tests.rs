@@ -8,7 +8,7 @@ use auris_core::{
 };
 
 use super::{Model, Physical, Quality};
-use crate::test_support::{Rig, count_allocations, goertzel, peak, peak_db, rms};
+use crate::test_support::{Rig, count_allocations, goertzel, kick, peak, peak_db, rms};
 
 /// An instrument heard at its bridge or its mouth: no body, one player with a steady hand.
 fn bare(model: Model) -> Physical {
@@ -91,18 +91,18 @@ fn windowed(samples: &[f32], rate: f64, hz: f64) -> f64 {
     goertzel(&shaped, rate, hz)
 }
 
-/// A note in each model's range whose own frequency is one of its partials.
+/// A note in each model's range whose own frequency is one of its partials, or a kit's kick.
 fn home(model: Model) -> u8 {
     match model {
         Model::Bass => 45,
         Model::TinWhistle => 81,
-        _ => 69,
+        _ => kick(model.id()).unwrap_or(69),
     }
 }
 
 #[test]
 fn every_model_plays_its_key_at_every_rate() {
-    for model in Model::ALL {
+    for model in Model::ALL.into_iter().filter(|model| !model.is_kit()) {
         for rate in [44_100.0, 48_000.0, 96_000.0] {
             let mut rig = rig(model, rate);
             let pitch = home(model);
@@ -221,7 +221,8 @@ fn velocity_is_heard_as_level_in_every_model() {
 
 #[test]
 fn struck_and_plucked_models_decay_while_bowed_and_blown_ones_sustain() {
-    for model in Model::ALL {
+    // A kit has no one decay to set: each pad rings as long as it does.
+    for model in Model::ALL.into_iter().filter(|model| !model.is_kit()) {
         let mut rig = rig(model, 48_000.0);
         if !model.is_sustained() {
             // The harp's decay is set at C3, and its A4 dies three times as fast as that.
@@ -267,9 +268,15 @@ fn every_model_stays_bounded_at_the_ends_of_every_control() {
                 "{model:?} went non-finite"
             );
             assert!(peak(&samples) < 16.0, "{model:?}: {}", peak(&samples));
-            // A long release is still a release: every voice ends in the end.
-            rig.set_param("release", 0.2);
-            let released = rig.render(288_000, &[NoteEvent::AllNotesOff { frame: 0 }]);
+            // A long release is still a release: every voice ends in the end. A kit does not
+            // hear its keys come up, and a gong outlasts any wait, so it is stopped outright.
+            let end = if model.is_kit() {
+                NoteEvent::AllSoundOff { frame: 0 }
+            } else {
+                rig.set_param("release", 0.2);
+                NoteEvent::AllNotesOff { frame: 0 }
+            };
+            let released = rig.render(288_000, &[end]);
             assert!(
                 peak(&released[280_000..]) < 1.0e-3,
                 "{model:?} never came to rest: {}",
@@ -398,6 +405,62 @@ fn every_model_offers_one_quality() {
         }
         assert_eq!(Model::from_id(model.id()), Some(model));
     }
+}
+
+/// An engine with one pad, on key 36, whose voices ring until they are silenced.
+#[derive(Default)]
+struct OnePad {
+    ringing: Vec<bool>,
+}
+
+impl super::Engine for OnePad {
+    fn prepare(&mut self, _rate: f32, voices: usize) {
+        self.ringing = vec![false; voices];
+    }
+    fn reset(&mut self) {
+        self.ringing.fill(false);
+    }
+    fn configure(&mut self, _params: &crate::ParamBank) {}
+    fn answers(&self, key: u8) -> bool {
+        key == 36
+    }
+    fn start(&mut self, voice: usize, note: &super::Note, _quality: Quality) {
+        assert_eq!(note.key, 36, "a silent key reached the engine");
+        assert!(note.touch.is_none(), "a silent key left its touch behind");
+        assert_eq!(note.stolen, self.ringing[voice]);
+        self.ringing[voice] = true;
+    }
+    fn stop(&mut self, _voice: usize) {}
+    fn silence(&mut self, voice: usize) {
+        self.ringing[voice] = false;
+    }
+    fn perform(&mut self, _performance: &super::Performance) {}
+    fn render(&mut self, _mid: &mut [f32], _side: &mut [f32], _tick: bool) {}
+    fn level(&self, voice: usize) -> f32 {
+        f32::from(u8::from(self.ringing[voice]))
+    }
+    fn is_held(&self, _voice: usize) -> bool {
+        false
+    }
+    fn observe(&self, _voice: usize, _picture: &mut auris_core::motion::MotionVoice) {}
+}
+
+#[test]
+fn a_key_with_no_pad_under_it_takes_no_voice() {
+    let mut kit = Physical::new(Model::Timpani);
+    kit.engine = Box::new(OnePad::default());
+    let voices = Model::Timpani.voices();
+    let mut rig = Rig::new(Box::new(kit), 48_000.0, 256, 2);
+    rig.render(256, &[on(36, 0.8)]);
+    // As many silent keys as would steal every voice, one of them touched.
+    let silent: Vec<_> = std::iter::once(controller(0, 20, 0.3))
+        .chain((40..40 + 2 * voices as u8).map(|key| on(key, 1.0)))
+        .collect();
+    rig.render(256, &silent);
+    assert_eq!(rig.instrument.active_voices(), 1);
+    // The other voices are still free: this one steals nothing.
+    rig.render(256, &[off(0, 40), on(36, 0.8)]);
+    assert_eq!(rig.instrument.active_voices(), 2);
 }
 
 /// Renders one note through `process` directly, offline or live.

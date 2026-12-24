@@ -178,6 +178,12 @@ impl Rig {
     }
 }
 
+/// The kick of the kit `id`: the one key every authored map is sure to have a pad under, and
+/// `None` for an instrument whose keys are pitches.
+pub(crate) fn kick(id: &str) -> Option<u8> {
+    crate::authored_drum_map(id).map(|map| map.voices[&auris_core::DrumRole::Kick])
+}
+
 /// Largest absolute sample.
 pub(crate) fn peak(samples: &[f32]) -> f32 {
     samples.iter().fold(0.0f32, |acc, s| acc.max(s.abs()))
