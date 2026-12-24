@@ -70,12 +70,22 @@ const MUTES: &[std::borrow::Cow<'static, str>] = &[
     std::borrow::Cow::Borrowed("Harmon"),
 ];
 
+/// How a note is played, in parameter-value order.
+const TECHNIQUES: &[std::borrow::Cow<'static, str>] = &[
+    std::borrow::Cow::Borrowed("Ordinary"),
+    std::borrow::Cow::Borrowed("Flutter-tongue"),
+];
+const FLUTTERED: usize = 1;
+
 /// The instruments, in parameter-value order.
 const INSTRUMENTS: &[std::borrow::Cow<'static, str>] = &[
     std::borrow::Cow::Borrowed("Trumpet"),
     std::borrow::Cow::Borrowed("Horn"),
     std::borrow::Cow::Borrowed("Trombone"),
     std::borrow::Cow::Borrowed("Tuba"),
+    std::borrow::Cow::Borrowed("Flugelhorn"),
+    std::borrow::Cow::Borrowed("Bass Trombone"),
+    std::borrow::Cow::Borrowed("Euphonium"),
 ];
 
 /// Lowest note any of them is asked to play.
@@ -127,6 +137,10 @@ const CARRY: usize = 4_096;
 /// corner only reaches into the loop below a third of it, so a horn fitted on C4–B4 alone
 /// played its two lowest octaves as little more than their first two harmonics.
 /// `docs/physical-instruments.md` has the account.
+///
+/// Three are placed otherwise. The bass trombone is fitted as those are, with its steepening held
+/// at what its tube's shape gives. The flugelhorn and the euphonium were fitted to no recording:
+/// only to how bright they are beside the trumpet and over their own fundamental.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Bore {
     /// Where the bell stops sending the wave back and lets it out, and how sharply its
@@ -207,6 +221,48 @@ impl Bore {
                 level: 1.600,
                 litres: 6.0,
             },
+            FLUGELHORN => Self {
+                bell_hz: 1_000.0,
+                bell_q: 1.6,
+                air_hz: 2_000.0,
+                steepening: 2.5e-4,
+                loss: 0.03,
+                softest: 0.069,
+                hardest: 1.44,
+                lip_tuning: 0.667,
+                lip_q: 5.4,
+                lip_area: 0.81,
+                level: 1.26,
+                litres: 1.7,
+            },
+            BASS_TROMBONE => Self {
+                bell_hz: 667.0,
+                bell_q: 0.956,
+                air_hz: 2_230.0,
+                steepening: 4.4e-4,
+                loss: 0.03,
+                softest: 0.126,
+                hardest: 2.37,
+                lip_tuning: 0.665,
+                lip_q: 7.69,
+                lip_area: 0.493,
+                level: 0.85,
+                litres: 3.0,
+            },
+            EUPHONIUM => Self {
+                bell_hz: 480.0,
+                bell_q: 1.3,
+                air_hz: 1_600.0,
+                steepening: 2.2e-4,
+                loss: 0.032,
+                softest: 0.098,
+                hardest: 1.15,
+                lip_tuning: 0.663,
+                lip_q: 6.8,
+                lip_area: 0.85,
+                level: 1.33,
+                litres: 4.0,
+            },
             _ => Self {
                 bell_hz: 1_370.0,
                 bell_q: 2.07,
@@ -233,12 +289,19 @@ const KEY_LEVEL: f32 = 0.012;
 const KEY_NOISE: f32 = 0.5;
 /// How loud a breath drawn in is at the default breath noise.
 const INHALE_LEVEL: f32 = 0.01;
-/// The instrument whose notes are changed by a slide rather than valves.
 const TROMBONE: usize = 2;
+const FLUGELHORN: usize = 4;
+const BASS_TROMBONE: usize = 5;
+const EUPHONIUM: usize = 6;
+
+/// Whether `instrument` changes its notes with a slide rather than valves.
+fn has_slide(instrument: usize) -> bool {
+    matches!(instrument, TROMBONE | BASS_TROMBONE)
+}
 
 pub(super) fn descriptors() -> Vec<ParamDescriptor> {
     vec![
-        ParamDescriptor::new(P_INSTRUMENT, "instrument", "Instrument", 0.0, 3.0, 0.0)
+        ParamDescriptor::new(P_INSTRUMENT, "instrument", "Instrument", 0.0, 6.0, 0.0)
             .with_choices(INSTRUMENTS),
         ParamDescriptor::percent(P_PRESSURE, "pressure", "Breath Pressure", 0.5),
         ParamDescriptor::percent(P_BRASSINESS, "brassiness", "Brassiness", 0.5),
@@ -251,7 +314,7 @@ pub(super) fn descriptors() -> Vec<ParamDescriptor> {
         // A brass part is as often a section's chords as one line: off unless asked.
         ParamDescriptor::toggle(P_LEGATO, "legato", "Legato", false),
         ParamDescriptor::new(P_TECHNIQUE, "technique", "Technique", 0.0, 1.0, 0.0)
-            .with_choices(super::TONGUINGS),
+            .with_choices(TECHNIQUES),
         lungs::breathing(P_BREATHING, false),
         lungs::capacity(P_LUNGS),
         ParamDescriptor::percent(P_KEY_NOISE, "key_noise", "Key Noise", KEY_NOISE),
@@ -268,7 +331,7 @@ struct Settings {
     attack: f32,
     release: f32,
     vibrato: f32,
-    flutter: bool,
+    technique: usize,
     /// Litres a chest holds that a player can use, when they have to breathe.
     lungs: Option<f32>,
     /// How loud the keys or valves are heard, from none to all a close microphone hears.
@@ -296,6 +359,18 @@ impl Settings {
                     level: 1.0,
                 }
             }
+            BASS_TROMBONE => {
+                // Under the second partial its sound keeps its band while the notes go on down.
+                let register = ((pitch - 50.0) / 12.0).clamp(-1.0, 1.0);
+                let low = ((38.0 - pitch) / 12.0).clamp(0.0, 1.0);
+                Radiation {
+                    corner: -0.06 - 0.08 * register - low,
+                    resonance: 0.29 - 1.04 * force + 1.06 * low,
+                    air: 0.18 * force.min(0.0) + 1.65 * force.max(0.0) - 0.8 * register,
+                    steepness: 1.0 + 0.20 * force.max(0.0),
+                    level: 1.0 - 0.14 * force.max(0.0),
+                }
+            }
             TROMBONE => {
                 // A narrow peak carries the middle partials at low pressure.
                 // The spectrum broadens and steepens as the player blows through it.
@@ -306,6 +381,18 @@ impl Settings {
                     air: 0.18 + 0.18 * force.min(0.0) + 0.36 * force.max(0.0) + 0.3 * register,
                     steepness: 1.0 + 0.20 * force.max(0.0),
                     level: 1.0 - 0.14 * force.max(0.0),
+                }
+            }
+            EUPHONIUM => {
+                // Half a tuba's length of tube on the same wide cone: it rounds off as a tuba
+                // does and its top opens less.
+                let low = ((48.0 - pitch) / 12.0).clamp(0.0, 1.0);
+                Radiation {
+                    corner: -0.08 + 0.2 * low,
+                    resonance: -0.35 + 0.25 * force,
+                    air: 0.06 + 0.3 * force.max(0.0),
+                    steepness: 1.0,
+                    level: 1.0,
                 }
             }
             3 => {
@@ -838,7 +925,7 @@ impl Brass {
     /// The player's fingers set `note`. A trombone's slide makes no knock; the others' valves
     /// do.
     fn finger(&mut self, index: usize, note: &Note) {
-        let valves = (self.settings.instrument != TROMBONE).then_some(VALVES);
+        let valves = (!has_slide(self.settings.instrument)).then_some(VALVES);
         let level = KEY_LEVEL * self.settings.key_noise;
         let player = self.lungs.player(index);
         self.fingers
@@ -906,7 +993,7 @@ impl Brass {
             * performance.breath.clamp(0.0, 1.0)
             * breath_mod;
         let brisk_attack = settings.attack * (1.0 - 0.42 * voice.agility);
-        let (roll, attack) = if settings.flutter {
+        let (roll, attack) = if settings.technique == FLUTTERED {
             let rolls = super::FLUTTER_HZ + 2.0 * (voice.vibrato_rate - 5.0);
             (
                 super::flutter(seconds, rolls, FLUTTER),
@@ -1040,14 +1127,14 @@ impl Engine for Brass {
     fn configure(&mut self, params: &ParamBank) {
         let previous = (self.settings.instrument, self.settings.mute);
         self.settings = Settings {
-            instrument: params.at(P_INSTRUMENT).round().clamp(0.0, 3.0) as usize,
+            instrument: params.at(P_INSTRUMENT).round().clamp(0.0, 6.0) as usize,
             pressure: params.at(P_PRESSURE),
             brassiness: params.at(P_BRASSINESS),
             noise: params.at(P_NOISE),
             attack: params.at(P_ATTACK),
             release: params.at(P_RELEASE),
             vibrato: params.at(P_VIBRATO),
-            flutter: params.at(P_TECHNIQUE) >= 0.5,
+            technique: params.at(P_TECHNIQUE).round().clamp(0.0, 1.0) as usize,
             lungs: (params.at(P_BREATHING) >= 0.5).then(|| params.at(P_LUNGS)),
             key_noise: params.at(P_KEY_NOISE),
             mute: params.at(P_MUTE).round().clamp(0.0, 3.0) as usize,
