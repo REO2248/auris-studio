@@ -230,6 +230,10 @@ pub use session::{
     DrumKitAnalysis, DrumProbeFont, DrumProbeRequest, DrumProbeSample, DrumScanOptions,
     DrumVoiceAnalysis, probe_drum_request,
 };
+pub use session::{
+    DrumKitAxes, DrumKitCharacter, DrumKitCluster, DrumKitMap, DrumKitPoint, DrumMapJob,
+    DrumPreviewJob, DrumPreviewKind, DrumSearchQuery, DrumTargets,
+};
 pub use session::{InstrumentParamChange, InstrumentParamEdit};
 pub use session::{MissingAsset, MissingAssetKind, PreparedAudioSource, prepare_audio_source};
 pub use session::{MusicalClipAnalysis, RenderedSpectrogramJob, SpectrogramJob};
@@ -264,6 +268,7 @@ pub use voice_setup::{
     check_leapsinger_setup, check_voicevox_connection, fetch_voicevox_catalog,
     read_leapsinger_setup, write_diffsinger_config, write_leapsinger_manifest,
     write_voicevox_connection, write_voicevox_connection_in,
+    write_voicevox_connection_in_with_catalog, write_voicevox_connection_with_catalog,
 };
 pub use voicevox_engine::{
     DEFAULT_VOICEVOX_URL, VoicevoxEngineError, VoicevoxEngineState, VoicevoxEngineStatus,
