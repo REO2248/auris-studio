@@ -812,6 +812,17 @@ impl Voice {
         self.rotors.ring(&mut out[done..]);
     }
 
+    /// Stops each mode that has died away while others ring. A box is empty long before its
+    /// plate is still, and left to turn at denormal size it would cost several times as much.
+    fn still_the_spent(&mut self) {
+        for i in 0..self.modes {
+            let (re, im) = self.rotors.at(i);
+            if re.abs() + im.abs() < 1.0e-18 {
+                self.rotors.place(i, 0.0, 0.0);
+            }
+        }
+    }
+
     /// Gives the plate up without a sound: another voice has it, or it has stopped.
     fn part(&mut self) {
         self.sounding = false;
@@ -1107,6 +1118,7 @@ impl Steel {
                 // A soft hammer may need several samples to move anything at all.
                 if !voice.hammer.is_striking() {
                     voice.moving = voice.rotors.settle(FLOOR);
+                    voice.still_the_spent();
                 }
                 if voice.mute.is_closed() || !voice.hammer.is_striking() && voice.moving == 0.0 {
                     voice.part();

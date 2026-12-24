@@ -988,3 +988,22 @@ fn a_key_coming_up_is_well_under_a_hard_note() {
     assert!((17.0..27.0).contains(&median(under.clone())), "{under:?}");
     assert!(under.iter().all(|x| (14.0..30.0).contains(x)), "{under:?}");
 }
+
+#[test]
+fn a_spent_mode_stops_rather_than_turning_at_denormal_size() {
+    let mut steel = engine(RATE as f32);
+    for (index, key) in [48.0, 60.0, 72.0, 96.0].into_iter().enumerate() {
+        steel.start(index, &note(key, 0.7), Quality::Standard, 0.0);
+    }
+    for _ in 0..200 {
+        run(&mut steel, 480);
+        for voice in &steel.voices {
+            for i in 0..voice.modes {
+                let (re, im) = voice.rotors.at(i);
+                let small = |x: f32| x != 0.0 && x.abs() < f32::MIN_POSITIVE;
+                assert!(!small(re) && !small(im), "mode {i} at {re:e}, {im:e}");
+            }
+        }
+    }
+    assert!(steel.voices[0].sounding);
+}
