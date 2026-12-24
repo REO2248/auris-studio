@@ -33,6 +33,8 @@
 //! flow that drives the tube — comes out of a chest; as it runs low the pressure can no longer be
 //! kept up, and when it is gone the player breathes in and, if the key is still down, starts the
 //! note again. A rest between notes is a chance to breathe in as much as there is time for.
+//!
+//! What a hand holds in the bell is in `mutes`.
 
 use std::f32::consts::{PI, TAU};
 
@@ -48,6 +50,9 @@ use super::{Engine, Mute, Note, Performance, Quality, TICK, harmonics, hertz};
 use crate::ParamBank;
 use crate::lungs::{self, Lungs};
 
+mod mutes;
+use mutes::Plug;
+
 const P_INSTRUMENT: u32 = 0;
 const P_PRESSURE: u32 = 1;
 const P_BRASSINESS: u32 = 2;
@@ -61,13 +66,17 @@ const P_BREATHING: u32 = 9;
 const P_LUNGS: u32 = 10;
 const P_KEY_NOISE: u32 = 11;
 const P_MUTE: u32 = 12;
+const P_MUTE_OPENING: u32 = 13;
 
-/// Bell mute options, ordered from open bell to stem-out Harmon mute.
+/// Bell mute options, ordered from open bell to stem-out Harmon mute, then those a hand works.
 const MUTES: &[std::borrow::Cow<'static, str>] = &[
     std::borrow::Cow::Borrowed("Open"),
     std::borrow::Cow::Borrowed("Straight"),
     std::borrow::Cow::Borrowed("Cup"),
     std::borrow::Cow::Borrowed("Harmon"),
+    std::borrow::Cow::Borrowed("Wah Mute Stem In"),
+    std::borrow::Cow::Borrowed("Plunger"),
+    std::borrow::Cow::Borrowed("Stopped Hand"),
 ];
 
 /// How a note is played, in parameter-value order.
@@ -318,7 +327,8 @@ pub(super) fn descriptors() -> Vec<ParamDescriptor> {
         lungs::breathing(P_BREATHING, false),
         lungs::capacity(P_LUNGS),
         ParamDescriptor::percent(P_KEY_NOISE, "key_noise", "Key Noise", KEY_NOISE),
-        ParamDescriptor::new(P_MUTE, "mute", "Mute", 0.0, 3.0, 0.0).with_choices(MUTES),
+        ParamDescriptor::new(P_MUTE, "mute", "Mute", 0.0, 6.0, 0.0).with_choices(MUTES),
+        ParamDescriptor::percent(P_MUTE_OPENING, "mute_opening", "Mute Opening", 0.5),
     ]
 }
 
@@ -337,6 +347,9 @@ struct Settings {
     /// How loud the keys or valves are heard, from none to all a close microphone hears.
     key_noise: f32,
     mute: usize,
+    /// The mute the player's hand works, or none, and how far the hand is off the bell.
+    hand: usize,
+    opening: f32,
 }
 
 impl Settings {
@@ -825,6 +838,8 @@ pub(super) struct Brass {
     lungs: Lungs,
     /// Their fingers on the keys, and their breaths.
     fingers: Fingers,
+    /// What a hand holds in the bell.
+    plug: Plug,
 }
 
 /// The share of a sinusoid turning `turn` radians a sample that the bell's two low-pass stages
@@ -902,6 +917,7 @@ impl Brass {
             expression: 1.0,
             lungs: Lungs::default(),
             fingers: Fingers::default(),
+            plug: Plug::default(),
         }
     }
 
@@ -932,6 +948,17 @@ impl Brass {
             .finger(player, note.pitch, valves, level, note.pan, note.seed);
     }
 
+    /// Puts what the player's hand holds where it is asked to be, at once.
+    fn seat(&mut self) {
+        let Settings {
+            instrument,
+            hand,
+            opening,
+            ..
+        } = self.settings;
+        self.plug.set((instrument, hand), opening, self.rate);
+    }
+
     fn oversampling(&self, quality: Quality) -> usize {
         if quality == Quality::Draft || self.rate >= 88_200.0 {
             1
@@ -946,6 +973,7 @@ impl Brass {
         let (settings, rate, performance) = (self.settings, self.rate, self.performance);
         let expression = self.expression;
         let bore = settings.bore();
+        let plug = self.plug.now;
         let Some(voice) = self.voices.get_mut(index) else {
             return;
         };
@@ -991,8 +1019,9 @@ impl Brass {
             * (0.15 + 0.85 * voice.velocity)
             * (0.62 + 0.38 * expression)
             * performance.breath.clamp(0.0, 1.0)
-            * breath_mod;
-        let brisk_attack = settings.attack * (1.0 - 0.42 * voice.agility);
+            * breath_mod
+            * (1.0 + plug.effort);
+        let brisk_attack = settings.attack * (1.0 - 0.42 * voice.agility) * (1.0 - plug.haste);
         let (roll, attack) = if settings.technique == FLUTTERED {
             let rolls = super::FLUTTER_HZ + 2.0 * (voice.vibrato_rate - 5.0);
             (
@@ -1008,7 +1037,7 @@ impl Brass {
             (settings.release * 0.3).max(0.004)
         };
         let bell_hz = dial(dials::BRASS_BELL_HZ, bore.bell_hz);
-        let corner = bell_hz.max(3.0 * fundamental);
+        let corner = bell_hz.max(3.0 * fundamental) * plug.corner.exp2();
         let pole = lowpass_pole(corner, internal);
         let blocking = lowpass_pole((fundamental * 0.125).min(20.0), internal);
         // The walls take more of a long narrow tube's round trip than of a short wide one's.
@@ -1037,7 +1066,9 @@ impl Brass {
         } else {
             0.0
         };
-        let sound = settings.radiation(voice.pitch, breath);
+        let mut sound = settings.radiation(voice.pitch, breath);
+        // The harder a stopped horn is blown the more of its edge gets past the hand.
+        sound.air += plug.air * breath * breath;
         // Moving the arrival time abruptly piles samples up into a false
         // wavefront. Glide to the new travel time over one control tick.
         let steepening = dial(dials::BRASS_STEEPENING, bore.steepening)
@@ -1119,6 +1150,7 @@ impl Engine for Brass {
             voice.level = 0.0;
             voice.noise = Noise::default();
         }
+        self.seat();
         self.lungs.reset();
         self.fingers.reset();
         self.expression = self.performance.expression;
@@ -1126,8 +1158,17 @@ impl Engine for Brass {
 
     fn configure(&mut self, params: &ParamBank) {
         let previous = (self.settings.instrument, self.settings.mute);
+        let instrument = params.at(P_INSTRUMENT).round().clamp(0.0, 6.0) as usize;
+        let mute = params.at(P_MUTE).round().clamp(0.0, 6.0) as usize;
+        // A mute worked by hand leaves the bell itself open. One the instrument has none of is
+        // played as its straight one.
+        let (mute, hand) = match mute {
+            0..=3 => (mute, 0),
+            _ if mutes::fits(instrument, mute) => (0, mute),
+            _ => (1, 0),
+        };
         self.settings = Settings {
-            instrument: params.at(P_INSTRUMENT).round().clamp(0.0, 6.0) as usize,
+            instrument,
             pressure: params.at(P_PRESSURE),
             brassiness: params.at(P_BRASSINESS),
             noise: params.at(P_NOISE),
@@ -1137,7 +1178,9 @@ impl Engine for Brass {
             technique: params.at(P_TECHNIQUE).round().clamp(0.0, 1.0) as usize,
             lungs: (params.at(P_BREATHING) >= 0.5).then(|| params.at(P_LUNGS)),
             key_noise: params.at(P_KEY_NOISE),
-            mute: params.at(P_MUTE).round().clamp(0.0, 3.0) as usize,
+            mute,
+            hand,
+            opening: params.at(P_MUTE_OPENING),
         };
         if previous != (self.settings.instrument, self.settings.mute) {
             for voice in &mut self.voices {
@@ -1154,6 +1197,11 @@ impl Engine for Brass {
             .lungs
             .start_paced(index, note.pitch, TICK as f32 / rate);
         self.finger(index, note);
+        if !self.plug.ringing && !self.voices.iter().any(|voice| voice.sounding) {
+            // Nobody hears a mute put in between two notes.
+            self.seat();
+        }
+        self.plug.ringing = true;
         let Some(voice) = self.voices.get_mut(index) else {
             return;
         };
@@ -1225,6 +1273,10 @@ impl Engine for Brass {
         self.lungs.release(index);
     }
 
+    fn hush(&mut self) {
+        self.plug.hush(self.rate);
+    }
+
     fn perform(&mut self, performance: &Performance) {
         self.performance = *performance;
     }
@@ -1240,6 +1292,15 @@ impl Engine for Brass {
             let breath = INHALE_LEVEL * self.settings.noise / DEFAULT_NOISE;
             let (lungs, capacity) = (&self.lungs, self.settings.lungs);
             self.fingers.tick(lungs, capacity, seconds, breath);
+            let sounding = self.voices.iter().any(|voice| voice.sounding);
+            let Settings {
+                instrument,
+                hand,
+                opening,
+                ..
+            } = self.settings;
+            self.plug
+                .tick((instrument, hand), opening, self.rate, sounding);
             for index in 0..self.voices.len() {
                 if !self.voices[index].sounding {
                     continue;
@@ -1286,6 +1347,7 @@ impl Engine for Brass {
                 *to_side += heard * voice.pan_now;
             }
         }
+        self.plug.render(&mut mid[..frames], &mut side[..frames]);
         self.fingers
             .render(&mut mid[..frames], &mut side[..frames], width);
     }
