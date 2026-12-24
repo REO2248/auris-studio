@@ -3212,7 +3212,15 @@ fn a_bow_asked_nearer_the_bridge_than_the_string_holds_leans_and_stays_on_the_no
 }
 
 /// The brass instruments, each across its own range: (instrument, lowest, highest).
-const BRASS: [(f32, u8, u8); 4] = [(0.0, 55, 82), (1.0, 36, 77), (2.0, 40, 72), (3.0, 28, 62)];
+const BRASS: [(f32, u8, u8); 7] = [
+    (0.0, 55, 82),
+    (1.0, 36, 77),
+    (2.0, 40, 72),
+    (3.0, 28, 62),
+    (4.0, 54, 82),
+    (5.0, 26, 67),
+    (6.0, 36, 70),
+];
 
 fn brass(instrument: f32) -> Rig {
     let mut rig = rig(Model::Brass, 48_000.0);
@@ -3282,7 +3290,15 @@ fn louder_brass_is_brighter_and_within_a_players_range_of_level() {
     // harmonics are stronger, not only its level. And a player's dynamics span ten to twenty
     // decibels or so, as the Iowa players' do.
     // Each on a note of its own recordings' range.
-    for (instrument, pitch) in [(0.0, 66), (1.0, 66), (2.0, 54), (3.0, 42)] {
+    for (instrument, pitch) in [
+        (0.0, 66),
+        (1.0, 66),
+        (2.0, 54),
+        (3.0, 42),
+        (4.0, 66),
+        (5.0, 42),
+        (6.0, 54),
+    ] {
         let take = |velocity: f32| {
             let mut horn = brass(instrument);
             horn.render(48_000, &[on(pitch, velocity)])[19_200..45_600].to_vec()
@@ -5376,4 +5392,460 @@ fn brass_mutes_high_oversampling_rubbed_singing_bowl_and_restrike_damping_work()
         energy_ratio < 2.2,
         "pedalled same-key restrikes should absorb prior swing rather than piling up unboundedly: ratio={energy_ratio:.2}"
     );
+}
+
+/// A second and a half of `key` at `velocity` on `instrument`, with `settings`.
+fn hand_muted(instrument: f32, settings: &[(&str, f32)], key: u8, velocity: f32) -> Vec<f32> {
+    let mut horn = brass(instrument);
+    for (name, value) in settings {
+        horn.set_param(name, *value);
+    }
+    let audio = horn.render(72_000, &[on(key, velocity)]);
+    assert!(audio.iter().all(|s| s.is_finite()));
+    audio
+}
+
+/// The first `count` harmonics of the settled part of `audio`, in decibels.
+fn harmonics_db(audio: &[f32], key: u8, count: usize) -> Vec<f64> {
+    (1..=count)
+        .map(|n| 20.0 * windowed(&audio[24_000..], 48_000.0, hz(key) * n as f64).log10())
+        .collect()
+}
+
+/// The decibels the harmonics of `key` from `low` to `high` hertz come to in `audio`.
+fn band_db(audio: &[f32], key: u8, low: f64, high: f64) -> f64 {
+    let power: f64 = (1..)
+        .map(|n| hz(key) * f64::from(n))
+        .skip_while(|hz| *hz < low)
+        .take_while(|hz| *hz < high)
+        .map(|hz| windowed(&audio[24_000..], 48_000.0, hz).powi(2))
+        .sum();
+    10.0 * power.max(1.0e-30).log10()
+}
+
+#[test]
+fn a_plunger_opens_onto_the_open_bell_and_closed_takes_out_its_hole() {
+    // The hole stands at 2.45 kHz on the trumpet and 1.87 on the trombone, whatever is played:
+    // the seventh harmonic of F4, the eighth of B flat 3.
+    for (instrument, key, hole) in [(0.0, 65, 7), (2.0, 58, 8)] {
+        let open = hand_muted(instrument, &[], key, 0.65);
+        let held = |opening: f32| {
+            hand_muted(
+                instrument,
+                &[("mute", 5.0), ("mute_opening", opening)],
+                key,
+                0.65,
+            )
+        };
+        assert!(open == held(1.0), "off the bell it is no mute at all");
+        let open = harmonics_db(&open, key, 12);
+        let gain = |opening: f32| -> Vec<f64> {
+            let muted = harmonics_db(&held(opening), key, 12);
+            muted
+                .iter()
+                .zip(&open)
+                .map(|(muted, open)| muted - open)
+                .collect()
+        };
+        let (closed, half, wide) = (gain(0.0), gain(0.5), gain(0.86));
+        let deepest = (0..12)
+            .min_by(|a, b| closed[*a].total_cmp(&closed[*b]))
+            .unwrap()
+            + 1;
+        assert_eq!(deepest, hole, "{closed:.1?}");
+        assert!(closed[hole - 1] < -25.0, "{closed:.1?}");
+        assert!((-25.0..-14.0).contains(&half[hole - 1]), "{half:.1?}");
+        assert!((-9.0..-2.0).contains(&wide[hole - 1]), "{wide:.1?}");
+        assert!(closed[1] > 2.0 && closed[3] < -5.0, "{closed:.1?}");
+    }
+}
+
+#[test]
+fn a_stem_let_go_moves_its_peak_up_and_the_first_harmonic_stays_down() {
+    // The peak goes from 860 to 1400 Hz on the trumpet and from 570 to 950 on the trombone, as
+    // many semitones in the first half of the way as in the second.
+    for (instrument, key, peaks) in [
+        (0.0, 41, [861.0, 1_106.0, 1_405.0]),
+        (2.0, 34, [574.0, 737.0, 949.0]),
+    ] {
+        let open = harmonics_db(&hand_muted(instrument, &[], key, 0.65), key, 24);
+        for (opening, peak) in [0.0, 0.5, 1.0].into_iter().zip(peaks) {
+            let settings = [("mute", 4.0), ("mute_opening", opening)];
+            let muted = harmonics_db(&hand_muted(instrument, &settings, key, 0.65), key, 24);
+            let gain = |at: f64| {
+                let n = (at / hz(key)).round() as usize - 1;
+                muted[n] - open[n]
+            };
+            let (under, on, over) = (gain(peak / 1.2), gain(peak), gain(peak * 1.2));
+            assert!(
+                on > under + 2.5 && on > over + 2.5,
+                "{instrument} {opening}: {under:.1} {on:.1} {over:.1}"
+            );
+        }
+    }
+    let (open, muted) = (
+        harmonics_db(&hand_muted(0.0, &[], 65, 0.65), 65, 5),
+        harmonics_db(
+            &hand_muted(0.0, &[("mute", 4.0), ("mute_opening", 1.0)], 65, 0.65),
+            65,
+            5,
+        ),
+    );
+    assert!(
+        muted[3] - open[3] > muted[0] - open[0] + 15.0,
+        "{open:.1?} {muted:.1?}"
+    );
+}
+
+#[test]
+fn a_stopped_horn_buzzes_more_the_harder_it_is_blown() {
+    for key in [60, 65, 70] {
+        let share = |mute: f32, velocity: f32, low: f64, high: f64| {
+            let audio = hand_muted(1.0, &[("mute", mute)], key, velocity);
+            band_db(&audio, key, low, high) - band_db(&audio, key, 30.0, 20_000.0)
+        };
+        let edge = share(6.0, 1.0, 10_000.0, 16_000.0) - share(0.0, 1.0, 10_000.0, 16_000.0);
+        assert!(edge > 10.0, "{key}: {edge}");
+        let low = share(6.0, 1.0, 30.0, 3_000.0) - share(0.0, 1.0, 30.0, 3_000.0);
+        assert!(low < -0.3, "{key}: {low}");
+        let top = [0.3, 0.65, 1.0].map(|velocity| share(6.0, velocity, 5_000.0, 10_000.0));
+        assert!(top[0] < top[1] && top[1] < top[2], "{key}: {top:.1?}");
+    }
+}
+
+#[test]
+fn a_mute_an_instrument_has_not_is_its_straight_one_and_the_others_ignore_the_hand() {
+    let straight = hand_muted(3.0, &[("mute", 1.0)], 41, 0.65);
+    assert!(straight == hand_muted(3.0, &[("mute", 5.0)], 41, 0.65));
+    assert!(straight == hand_muted(3.0, &[("mute", 6.0), ("mute_opening", 0.0)], 41, 0.65));
+    for mute in [0.0, 1.0, 2.0, 3.0] {
+        let hand =
+            |opening: f32| hand_muted(0.0, &[("mute", mute), ("mute_opening", opening)], 65, 0.65);
+        assert!(hand(0.0) == hand(1.0), "mute {mute}");
+    }
+}
+
+#[test]
+fn a_wah_is_as_smooth_from_a_long_block_as_from_a_short_one() {
+    // The opening is read once a block: at 1024 frames 47 times a second. Heard as steps it
+    // would stand 47 Hz to either side of every harmonic.
+    let beside = |block: usize| {
+        let mut trumpet = Rig::new(Box::new(bare(Model::Brass)), 48_000.0, block, 2);
+        trumpet.set_param("mute", 5.0);
+        trumpet.set_param("breath_noise", 0.0);
+        let mut audio = Vec::new();
+        for n in 0..98_304 / block {
+            let turn = std::f32::consts::TAU * 4.0 * (n * block) as f32 / 48_000.0;
+            trumpet.set_param("mute_opening", 0.5 - 0.5 * turn.cos());
+            let struck = [on(65, 0.65)];
+            audio.extend(trumpet.render(block, if n == 0 { &struck[..] } else { &[] }));
+        }
+        let at = |shift: f64| -> f64 {
+            (1..=8)
+                .map(|n| {
+                    windowed(&audio[24_576..], 48_000.0, hz(65) * f64::from(n) + shift).powi(2)
+                })
+                .sum()
+        };
+        10.0 * ((at(-46.875) + at(46.875)) / at(0.0)).log10()
+    };
+    let long = beside(1_024);
+    assert!(long < -45.0, "{long:.1} dB under them");
+}
+
+#[test]
+fn a_mute_is_itself_again_as_soon_as_all_sound_is_off() {
+    for (instrument, mute) in [(0.0, 4.0), (0.0, 5.0), (1.0, 6.0)] {
+        // A note after one that was cut off with it, and after one that had long died away.
+        let [cut, clean] = [true, false].map(|cut| {
+            let mut horn = brass(instrument);
+            for (name, value) in [("mute", mute), ("mute_opening", 0.0), ("breath_noise", 0.0)] {
+                horn.set_param(name, value);
+            }
+            horn.render(48_000, &[on(60, 0.65)]);
+            if cut {
+                horn.render(48_000, &[]);
+                horn.render(48_000, &[NoteEvent::AllSoundOff { frame: 0 }, on(65, 0.65)])
+            } else {
+                horn.render(48_000, &[off(0, 60)]);
+                horn.render(48_000, &[on(65, 0.65)])
+            }
+        });
+        for from in [2_400, 9_600, 24_000] {
+            for n in 1..=6 {
+                let level = |audio: &[f32]| {
+                    let audio = &audio[from..from + 3_840];
+                    20.0 * windowed(audio, 48_000.0, hz(65) * f64::from(n)).log10()
+                };
+                let apart = level(&cut) - level(&clean);
+                assert!(
+                    apart.abs() < 0.1,
+                    "mute {mute} harmonic {n} from {from}: {apart}"
+                );
+            }
+        }
+    }
+}
+
+/// How far from `key`, in cents, and how loud, in decibels, `audio` is for a twenty-fifth of a
+/// second round `seconds` after half a second.
+fn moved(audio: &[f32], key: u8, seconds: f64, range: std::ops::RangeInclusive<i32>) -> (f64, f64) {
+    let frame = 24_000 + (seconds * 48_000.0) as usize;
+    let around = &audio[frame - 960..frame + 960];
+    let cents = range
+        .step_by(10)
+        .max_by(|a, b| {
+            let strength = |cents: i32| -> f64 {
+                let hz = hz(key) * (f64::from(cents) / 1_200.0).exp2();
+                (1..=4)
+                    .map(|n| windowed(around, 48_000.0, hz * f64::from(n)))
+                    .product()
+            };
+            strength(*a).total_cmp(&strength(*b))
+        })
+        .unwrap();
+    (f64::from(cents), level_db(around))
+}
+
+/// A note of half a second played with `technique`, its release `release`, and what follows it.
+fn let_go(instrument: f32, technique: f32, release: f32, key: u8) -> Vec<f32> {
+    let mut horn = brass(instrument);
+    horn.set_param("technique", technique);
+    horn.set_param("release", release);
+    horn.set_param("breath_noise", 0.0);
+    horn.render(120_000, &[on(key, 0.8), off(24_000, key)])
+}
+
+#[test]
+fn a_slide_falls_faster_and_faster_and_no_further_than_it_is_long() {
+    // Twenty-two recorded falls are 1.6 to 3.9 semitones down by the time they are 20 dB down.
+    let audio = let_go(2.0, 2.0, 0.15, 58);
+    let held = level_db(&audio[14_400..24_000]);
+    let at = |seconds| moved(&audio, 58, seconds, -700..=100);
+    let (early, middle, late) = (at(0.05), at(0.2), at(0.36));
+    assert!(early.0.abs() < 30.0, "{early:?}");
+    assert!((-110.0..-40.0).contains(&middle.0), "{middle:?}");
+    assert!((-320.0..-200.0).contains(&late.0), "{late:?}");
+    assert!(
+        (-24.0..-12.0).contains(&(late.1 - held)),
+        "{late:?} of {held:.1}"
+    );
+    assert!(level_db(&audio[72_000..]) < held - 60.0);
+    // However long it is given: B flat 3 is played with the slide in, F2 near the end of it.
+    for instrument in [2.0, 5.0] {
+        for release in [0.4, 1.0, 4.0] {
+            for (key, most) in [(58, -600.0), (41, -150.0)] {
+                let audio = let_go(instrument, 2.0, release, key);
+                let far = moved(&audio, key, 1.05, -2_400..=300).0;
+                assert!(
+                    (most - 20.0..-90.0).contains(&far),
+                    "{instrument} {release} {key}: {far}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn valves_fall_through_the_partials_and_a_doit_goes_up_them() {
+    for (technique, way) in [(2.0, -1.0), (3.0, 1.0)] {
+        let audio = let_go(0.0, technique, 0.4, 70);
+        let range = if way < 0.0 {
+            -1_600..=200
+        } else {
+            -200..=1_600
+        };
+        let track = [0.3, 0.5, 0.7, 0.85].map(|at| moved(&audio, 70, at, range.clone()).0 * way);
+        assert!(track.is_sorted(), "{technique}: {track:?}");
+        assert!((40.0..160.0).contains(&track[0]), "{technique}: {track:?}");
+        assert!(
+            (500.0..1_000.0).contains(&track[3]),
+            "{technique}: {track:?}"
+        );
+    }
+    // A slide has nowhere to go up to: a trombone's doit is made with the lips.
+    let up = moved(&let_go(2.0, 3.0, 0.4, 58), 58, 0.7, -200..=1_600).0;
+    assert!((250.0..800.0).contains(&up), "{up}");
+}
+
+#[test]
+fn a_fall_once_begun_is_not_taken_back() {
+    // Its technique and release set for the next note a moment after the key.
+    for (instrument, technique, key) in [(0.0, 2.0, 70), (2.0, 2.0, 58), (0.0, 3.0, 70)] {
+        let take = |after: Option<usize>| {
+            let mut horn = brass(instrument);
+            horn.set_param("technique", technique);
+            let mut audio = horn.render(24_064, &[on(key, 0.8), off(24_000, key)]);
+            let wait = after.unwrap_or(0);
+            audio.extend(horn.render(wait, &[]));
+            if after.is_some() {
+                horn.set_param("technique", 0.0);
+                horn.set_param("release", 0.02);
+            }
+            audio.extend(horn.render(28_672 - wait, &[]));
+            audio
+        };
+        let left = take(None);
+        for after in [0, 2_304, 4_864] {
+            assert!(
+                left == take(Some(after)),
+                "{instrument} {technique} {after}"
+            );
+        }
+    }
+    // Nor does it start over from the written note when a bend is let go with the key.
+    let mut trombone = brass(2.0);
+    trombone.set_param("technique", 2.0);
+    let bend = |frame, semitones| NoteEvent::PitchBend { frame, semitones };
+    let audio = trombone.render(
+        48_000,
+        &[
+            on(58, 0.8),
+            bend(12_000, -0.3),
+            off(24_000, 58),
+            bend(24_000, 0.0),
+        ],
+    );
+    let track = [0.0, 0.05, 0.1].map(|at| moved(&audio, 58, at, -200..=100).0);
+    assert!(track.iter().all(|cents| *cents < -20.0), "{track:?}");
+}
+
+#[test]
+fn a_fall_the_breath_gives_out_in_is_not_tongued_again() {
+    // A litre lasts this trumpet about two and a half seconds and is drawn in under half of one,
+    // so the breath runs out in the fall and would be back before the fall is over.
+    let mut trumpet = brass(0.0);
+    for (name, value) in [
+        ("breathing", 1.0),
+        ("lung_capacity", 1.0),
+        ("technique", 2.0),
+        ("release", 0.4),
+        ("breath_noise", 0.0),
+    ] {
+        trumpet.set_param(name, value);
+    }
+    let audio = trumpet.render(192_000, &[on(70, 1.0), off(96_000, 70)]);
+    let held = level_db(&audio[48_000..90_000]);
+    let after: Vec<f64> = audio[96_000..]
+        .as_chunks::<2_400>()
+        .0
+        .iter()
+        .map(|part| level_db(part) - held)
+        .collect();
+    let quiet = after.iter().position(|level| *level < -30.0).unwrap();
+    assert!(quiet < 22, "the breath outlasted the fall: {after:.0?}");
+    assert!(
+        after[quiet..].iter().all(|level| *level < -25.0),
+        "{after:.0?}"
+    );
+}
+
+#[test]
+fn a_shake_snaps_between_two_partials_of_the_tube() {
+    // B flat 4 is the trumpet's fourth partial: the fifth lies 386 cents over it.
+    let mut trumpet = brass(0.0);
+    trumpet.set_param("technique", 4.0);
+    let audio = trumpet.render(76_800, &[on(70, 0.7)]);
+    let heard: Vec<f64> = audio[28_800..]
+        .as_chunks::<1_920>()
+        .0
+        .iter()
+        .map(|window| peak_cents(window, 48_000.0, hz(70), -1_000..=5_000))
+        .collect();
+    let low = heard.iter().copied().fold(f64::INFINITY, f64::min);
+    let high = heard.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    assert!(
+        low.abs() < 30.0 && (high - 386.0).abs() < 30.0,
+        "{heard:.0?}"
+    );
+}
+
+#[test]
+fn hands_and_gestures_are_finite_at_every_rate_and_the_same_in_every_block() {
+    let events = [on(65, 1.0), on(58, 0.7), off(9_000, 65), off(12_000, 58)];
+    for instrument in 0..7_u8 {
+        for (mute, technique) in [(0, 2), (4, 3), (5, 4), (6, 2), (5, 2)] {
+            let play = |rate: f64, block: usize| {
+                let mut horn = Rig::new(Box::new(Physical::new(Model::Brass)), rate, block, 2);
+                for (name, value) in [
+                    ("instrument", instrument),
+                    ("mute", mute),
+                    ("technique", technique),
+                ] {
+                    horn.set_param(name, f32::from(value));
+                }
+                horn.set_param("mute_opening", 0.3);
+                let audio = horn.render_stereo(24_000, &events);
+                assert!(audio.0.iter().chain(&audio.1).all(|s| s.is_finite()));
+                assert!(
+                    peak(&audio.0) < 4.0,
+                    "{instrument} {mute} {technique} at {rate}"
+                );
+                horn.instrument.reset();
+                assert!(audio == horn.render_stereo(24_000, &events));
+                audio
+            };
+            let whole = play(48_000.0, 1_024);
+            assert!(whole == play(48_000.0, 1) && whole == play(48_000.0, 250));
+            for rate in [44_100.0, 88_200.0, 96_000.0, 192_000.0] {
+                play(rate, 256);
+            }
+        }
+    }
+}
+
+/// Notes of the Iowa bass trombone and their first eight harmonics.
+const IOWA: [(u8, [f64; 8]); 3] = [
+    (30, [-12.3, -12.5, -6.7, -2.8, -4.8, -6.5, -1.4, 0.0]),
+    (41, [-14.2, -5.0, -8.3, -0.7, 0.0, -2.9, -4.3, -0.3]),
+    (53, [-5.7, -0.7, 0.0, -0.7, -5.1, -7.7, -10.5, -17.8]),
+];
+
+#[test]
+fn the_new_bores_sit_where_their_families_put_them() {
+    let steady = |instrument: f32, key: u8, velocity: f32| {
+        brass(instrument).render(48_000, &[on(key, velocity)])[19_200..45_600].to_vec()
+    };
+    // A flugelhorn is a rounder trumpet at every dynamic, and as even from key to key.
+    for velocity in [0.3, 0.65, 1.0] {
+        let place = |instrument| harmonic_centroid(&steady(instrument, 65, velocity), hz(65));
+        let share = place(4.0) / place(0.0);
+        assert!((0.5..0.8).contains(&share), "{velocity}: {share}");
+    }
+    let levels: Vec<f64> = (76..=84)
+        .map(|key| level_db(&steady(4.0, key, 0.3)))
+        .collect();
+    for near in levels.windows(7) {
+        let high = near.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let low = near.iter().copied().fold(f64::INFINITY, f64::min);
+        assert!(high - low < 7.0, "{levels:.1?}");
+    }
+    // A euphonium never turns brassy: by amplitude its sound stands under four and a half
+    // times B flat 3 even at its loudest, where a trombone's is far over it.
+    let amplitudes = |instrument: f32, velocity: f32| {
+        let audio = steady(instrument, 58, velocity);
+        let level = |n: i32| windowed(&audio, 48_000.0, hz(58) * f64::from(n));
+        (1..=40).map(|n| f64::from(n) * level(n)).sum::<f64>() / (1..=40).map(level).sum::<f64>()
+    };
+    let soft_and_loud = (amplitudes(6.0, 0.3), amplitudes(6.0, 1.0));
+    assert!(
+        soft_and_loud.0 > 1.5 && soft_and_loud.1 < 4.0,
+        "{soft_and_loud:?}"
+    );
+    assert!(amplitudes(2.0, 1.0) > 1.8 * soft_and_loud.1);
+    // Single notes of the Iowa bass trombone at *mezzo forte*, their first eight harmonics in
+    // decibels under the strongest: none of them is one the bore was fitted on.
+    for (key, recorded) in IOWA {
+        let audio = steady(5.0, key, 0.65);
+        let heard: Vec<f64> = (1..=16)
+            .map(|n| 20.0 * windowed(&audio, 48_000.0, hz(key) * f64::from(n)).log10())
+            .collect();
+        let top = heard.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let apart = recorded
+            .iter()
+            .zip(&heard)
+            .map(|(want, got)| (got - top - want).abs());
+        let apart = apart.sum::<f64>() / recorded.len() as f64;
+        assert!(apart < 4.5, "{key}: {apart:.1} dB off, {heard:.0?}");
+    }
 }
