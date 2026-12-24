@@ -9,6 +9,7 @@ use super::*;
 use crate::test_support::{Rig, goertzel};
 
 mod electrics;
+mod sections;
 
 const RATE: usize = 48_000;
 
@@ -97,16 +98,23 @@ fn cents_from(samples: &[f32], rate: f64, hz: f64) -> f64 {
     1_200.0 * (1.0 + off / hz).log2()
 }
 
-/// The mean power spectrum of `samples` at 48 kHz, in bins of [`BIN`] hertz.
-struct Spectrum(Vec<f64>);
+/// The mean power spectrum of a sound at 48 kHz, in bins `bin` hertz apart.
+struct Spectrum {
+    power: Vec<f64>,
+    bin: f64,
+}
 
 const WINDOW: usize = 32_768;
-const BIN: f64 = RATE as f64 / WINDOW as f64;
 
 impl Spectrum {
     fn of(samples: &[f32]) -> Self {
-        let mut analyser = auris_dsp::SpectrumAnalyzer::new(WINDOW);
-        let width = samples.len().min(WINDOW);
+        Self::with(samples, WINDOW, WINDOW)
+    }
+
+    /// From windows of `width` samples, in transforms of `size`.
+    fn with(samples: &[f32], width: usize, size: usize) -> Self {
+        let mut analyser = auris_dsp::SpectrumAnalyzer::new(size);
+        let width = samples.len().min(width);
         let window: Vec<f32> = (0..width)
             .map(|n| 0.5 - 0.5 * (std::f32::consts::TAU * n as f32 / width as f32).cos())
             .collect();
@@ -118,13 +126,16 @@ impl Spectrum {
                 *sum += one;
             }
         }
-        Self(sum)
+        Self {
+            power: sum,
+            bin: RATE as f64 / size as f64,
+        }
     }
 
     /// The power from `low` to `high` hertz.
     fn band(&self, low: f64, high: f64) -> f64 {
-        let bin = |hz: f64| ((hz / BIN).ceil() as usize).min(self.0.len());
-        self.0[bin(low)..bin(high)].iter().sum()
+        let bin = |hz: f64| ((hz / self.bin).ceil() as usize).min(self.power.len());
+        self.power[bin(low)..bin(high)].iter().sum()
     }
 
     fn harmonic(&self, hz: f64, n: usize) -> f64 {
@@ -135,8 +146,8 @@ impl Spectrum {
     /// The centre of the power of a note at `hz`, up to 16 kHz.
     fn centroid(&self, hz: f64) -> f64 {
         let (mut power, mut moment) = (0.0, 0.0);
-        for (bin, value) in self.0.iter().enumerate() {
-            let at = bin as f64 * BIN;
+        for (bin, value) in self.power.iter().enumerate() {
+            let at = bin as f64 * self.bin;
             if (0.7 * hz..16_000.0).contains(&at) {
                 power += value;
                 moment += value * at;
@@ -149,8 +160,8 @@ impl Spectrum {
     /// the whole: what lies halfway between them, taken to go on under them.
     fn noise(&self, hz: f64, low: f64, high: f64) -> f64 {
         let (mut sum, mut gaps, mut all) = (0.0, 0.0, 0.0);
-        for (bin, value) in self.0.iter().enumerate() {
-            let at = bin as f64 * BIN;
+        for (bin, value) in self.power.iter().enumerate() {
+            let at = bin as f64 * self.bin;
             if at > low.max(hz) && at < high {
                 all += 1.0;
                 if ((at / hz).fract() - 0.5).abs() < 0.12 {
