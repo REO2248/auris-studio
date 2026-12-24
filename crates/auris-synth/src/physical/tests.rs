@@ -3826,6 +3826,8 @@ fn a_rest_is_a_breath_and_a_tongued_gap_is_not() {
 fn bows_and_breath_do_not_depend_on_the_block_size_and_allocate_nothing() {
     for (model, params) in [
         (Model::Violin, [("players", 3.0), ("bow_speed", 1.0)]),
+        (Model::Violin, [("players", 16.0), ("mute", 1.0)]),
+        (Model::Violin, [("players", 1.0), ("instrument", 5.0)]),
         (Model::Brass, [("breathing", 1.0), ("lung_capacity", 1.0)]),
         (
             Model::Clarinet,
