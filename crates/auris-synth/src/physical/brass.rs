@@ -34,7 +34,7 @@
 //! kept up, and when it is gone the player breathes in and, if the key is still down, starts the
 //! note again. A rest between notes is a chance to breathe in as much as there is time for.
 //!
-//! What a hand holds in the bell is in `mutes`.
+//! What a hand holds in the bell is in `mutes`, and falls, doits and shakes are in `gestures`.
 
 use std::f32::consts::{PI, TAU};
 
@@ -50,7 +50,9 @@ use super::{Engine, Mute, Note, Performance, Quality, TICK, harmonics, hertz};
 use crate::ParamBank;
 use crate::lungs::{self, Lungs};
 
+mod gestures;
 mod mutes;
+use gestures::{Fall, Going, Shake};
 use mutes::Plug;
 
 const P_INSTRUMENT: u32 = 0;
@@ -83,8 +85,14 @@ const MUTES: &[std::borrow::Cow<'static, str>] = &[
 const TECHNIQUES: &[std::borrow::Cow<'static, str>] = &[
     std::borrow::Cow::Borrowed("Ordinary"),
     std::borrow::Cow::Borrowed("Flutter-tongue"),
+    std::borrow::Cow::Borrowed("Fall"),
+    std::borrow::Cow::Borrowed("Doit"),
+    std::borrow::Cow::Borrowed("Shake"),
 ];
 const FLUTTERED: usize = 1;
+const FALL: usize = 2;
+const DOIT: usize = 3;
+const SHAKE: usize = 4;
 
 /// The instruments, in parameter-value order.
 const INSTRUMENTS: &[std::borrow::Cow<'static, str>] = &[
@@ -308,6 +316,13 @@ fn has_slide(instrument: usize) -> bool {
     matches!(instrument, TROMBONE | BASS_TROMBONE)
 }
 
+/// The share of the breath a fall has used up at its end, and the decibels the bell loses
+/// besides, as the air column stops answering.
+const FALL_BREATH: f32 = 0.5;
+const FALL_LEVEL: f32 = 19.0;
+/// The decibels a half-valved note is under one on a partial of the tube.
+const HALF_VALVED: f32 = 6.0;
+
 pub(super) fn descriptors() -> Vec<ParamDescriptor> {
     vec![
         ParamDescriptor::new(P_INSTRUMENT, "instrument", "Instrument", 0.0, 6.0, 0.0)
@@ -322,7 +337,7 @@ pub(super) fn descriptors() -> Vec<ParamDescriptor> {
         ParamDescriptor::percent(P_VIBRATO, "vibrato", "Vibrato", 0.0),
         // A brass part is as often a section's chords as one line: off unless asked.
         ParamDescriptor::toggle(P_LEGATO, "legato", "Legato", false),
-        ParamDescriptor::new(P_TECHNIQUE, "technique", "Technique", 0.0, 1.0, 0.0)
+        ParamDescriptor::new(P_TECHNIQUE, "technique", "Technique", 0.0, 4.0, 0.0)
             .with_choices(TECHNIQUES),
         lungs::breathing(P_BREATHING, false),
         lungs::capacity(P_LUNGS),
@@ -679,6 +694,9 @@ struct Voice {
     support: f32,
     agility: f32,
     level: f32,
+    /// What the note does after its key, and while it is down.
+    fall: Option<Fall>,
+    shake: Option<Shake>,
 }
 
 impl Default for Voice {
@@ -728,6 +746,8 @@ impl Default for Voice {
             support: 1.0,
             agility: 0.0,
             level: 0.0,
+            fall: None,
+            shake: None,
         }
     }
 }
@@ -934,6 +954,12 @@ impl Brass {
         let air = self
             .lungs
             .blow(index, litres, settings.lungs, asked, seconds);
+        if let Some(fall) = voice.fall.as_mut().filter(|_| air.support == 0.0) {
+            // Out of air in a fall: that was its last. Nobody breathes in and tongues it again.
+            fall.give_out();
+            self.lungs.release(index);
+            return false;
+        }
         voice.support = air.support;
         air.again
     }
@@ -946,6 +972,11 @@ impl Brass {
         let player = self.lungs.player(index);
         self.fingers
             .finger(player, note.pitch, valves, level, note.pan, note.seed);
+    }
+
+    /// The shake `note` is given, when that is how it is to be played.
+    fn shake(&self, note: &Note) -> Option<Shake> {
+        (self.settings.technique == SHAKE).then(|| Shake::new(self.settings.instrument, note.pitch))
     }
 
     /// Puts what the player's hand holds where it is asked to be, at once.
@@ -984,11 +1015,26 @@ impl Brass {
         } else {
             super::slide(&mut voice.slid, voice.key, &performance, ticks_per_second);
         }
-        let target = voice.slid + performance.bend;
+        let going = voice.fall.map(|fall| fall.now());
+        let shaken = voice.shake.and_then(|shake| shake.now(voice.vibrato_rate));
+        let blowing = voice.held || voice.fall.is_some_and(|fall| fall.is_blown());
+        // A fall goes on from where the note was: a bend let go with the key is not followed.
+        let target = going.map_or(
+            voice.slid + performance.bend + shaken.filter(|_| voice.held).unwrap_or(0.0),
+            |going| going.pitch,
+        );
+        let steered = going.is_some() || shaken.is_some();
+        let Going { spent, between, .. } = going.unwrap_or_default();
         if start {
             voice.pitch = target;
         } else {
-            let glide_tau = if performance.portamento { 0.02 } else { 0.003 };
+            let glide_tau = if performance.portamento {
+                0.02
+            } else if steered {
+                0.008
+            } else {
+                0.003
+            };
             voice.pitch +=
                 (target - voice.pitch) * (1.0 - (-1.0 / (glide_tau * ticks_per_second)).exp());
         }
@@ -1003,7 +1049,8 @@ impl Brass {
         let cents = voice.drift + pitch_depth * vib_wave;
         let fundamental = hertz(voice.pitch + cents / 100.0).clamp(LOWEST_HZ, internal * 0.1);
         // The lips pull the note; the player hears by how much and lips it back.
-        if voice.level > 1.0e-4 {
+        // A note being moved on purpose is left where it is moved to.
+        if voice.level > 1.0e-4 && !steered {
             let gain = dial(dials::BRASS_TRIM_GAIN, TRIM_GAIN);
             voice
                 .ear
@@ -1020,7 +1067,8 @@ impl Brass {
             * (0.62 + 0.38 * expression)
             * performance.breath.clamp(0.0, 1.0)
             * breath_mod
-            * (1.0 + plug.effort);
+            * (1.0 + plug.effort)
+            * (1.0 - FALL_BREATH * spent.min(1.0));
         let brisk_attack = settings.attack * (1.0 - 0.42 * voice.agility) * (1.0 - plug.haste);
         let (roll, attack) = if settings.technique == FLUTTERED {
             let rolls = super::FLUTTER_HZ + 2.0 * (voice.vibrato_rate - 5.0);
@@ -1031,10 +1079,12 @@ impl Brass {
         } else {
             (1.0, brisk_attack)
         };
-        let time = if voice.held && voice.support > 0.0 {
+        let time = if blowing && voice.support > 0.0 {
             attack
         } else {
-            (settings.release * 0.3).max(0.004)
+            voice
+                .fall
+                .map_or((settings.release * 0.3).max(0.004), |fall| fall.fade())
         };
         let bell_hz = dial(dials::BRASS_BELL_HZ, bore.bell_hz);
         let corner = bell_hz.max(3.0 * fundamental) * plug.corner.exp2();
@@ -1080,13 +1130,13 @@ impl Brass {
             voice.steepening = steepening;
         }
         voice.wind = Wind {
-            mouth: if voice.held {
+            mouth: if blowing {
                 supported * kick * roll * speaking
             } else {
                 0.0
             },
             ramp: 1.0 - (-1.0 / (time.max(0.001) * internal)).exp(),
-            noise: settings.noise * 0.6,
+            noise: settings.noise * 0.6 * (1.0 + between),
             hiss_step: 1.0 - lowpass_pole(5_500.0, internal),
             pole,
             blocking,
@@ -1105,7 +1155,10 @@ impl Brass {
                 dial(dials::BRASS_AIR_HZ, bore.air_hz) * sound.air.exp2(),
                 internal,
             ),
-            gain: sound.level * bore.level * (REGISTER_HZ / fundamental).powf(0.3).clamp(0.4, 2.5),
+            gain: sound.level
+                * bore.level
+                * (REGISTER_HZ / fundamental).powf(0.3).clamp(0.4, 2.5)
+                * 10.0_f32.powf(-(FALL_LEVEL * spent + HALF_VALVED * between) / 20.0),
         };
         // The loop is one period of the note, less what its filters take, moved by what the
         // lips were heard to pull.
@@ -1149,6 +1202,8 @@ impl Engine for Brass {
             voice.mute.open();
             voice.level = 0.0;
             voice.noise = Noise::default();
+            voice.fall = None;
+            voice.shake = None;
         }
         self.seat();
         self.lungs.reset();
@@ -1175,7 +1230,7 @@ impl Engine for Brass {
             attack: params.at(P_ATTACK),
             release: params.at(P_RELEASE),
             vibrato: params.at(P_VIBRATO),
-            technique: params.at(P_TECHNIQUE).round().clamp(0.0, 1.0) as usize,
+            technique: params.at(P_TECHNIQUE).round().clamp(0.0, 4.0) as usize,
             lungs: (params.at(P_BREATHING) >= 0.5).then(|| params.at(P_LUNGS)),
             key_noise: params.at(P_KEY_NOISE),
             mute,
@@ -1197,6 +1252,7 @@ impl Engine for Brass {
             .lungs
             .start_paced(index, note.pitch, TICK as f32 / rate);
         self.finger(index, note);
+        let shake = self.shake(note);
         if !self.plug.ringing && !self.voices.iter().any(|voice| voice.sounding) {
             // Nobody hears a mute put in between two notes.
             self.seat();
@@ -1223,6 +1279,8 @@ impl Engine for Brass {
         voice.support = support;
         voice.agility = agility;
         voice.level = 1.0;
+        voice.fall = None;
+        voice.shake = shake;
         for stage in &mut voice.decimator {
             stage.reset();
         }
@@ -1240,6 +1298,7 @@ impl Engine for Brass {
     }
 
     fn glide(&mut self, index: usize, note: &Note) -> bool {
+        let shake = self.shake(note);
         let Some(voice) = self.voices.get_mut(index) else {
             return false;
         };
@@ -1250,6 +1309,8 @@ impl Engine for Brass {
             voice.ear.clear();
         }
         voice.key = note.pitch;
+        voice.fall = None;
+        voice.shake = shake;
         voice.velocity = note.velocity;
         voice.held = true;
         self.lungs.slur(index, note.pitch);
@@ -1258,8 +1319,20 @@ impl Engine for Brass {
     }
 
     fn stop(&mut self, index: usize) {
+        let Settings {
+            instrument,
+            technique,
+            release,
+            ..
+        } = self.settings;
         if let Some(voice) = self.voices.get_mut(index) {
-            voice.held = false;
+            let held = std::mem::take(&mut voice.held);
+            if held && voice.sounding && matches!(technique, FALL | DOIT) {
+                // The player is not done: the breath goes on until the note has fallen away.
+                let up = technique == DOIT;
+                voice.fall = Some(Fall::new(instrument, voice.pitch, up, release));
+                return;
+            }
         }
         self.lungs.release(index);
     }
@@ -1308,6 +1381,12 @@ impl Engine for Brass {
                 let voice = &mut self.voices[index];
                 voice.age += 1;
                 voice.spoke += 1;
+                if let Some(shake) = &mut voice.shake {
+                    shake.since += seconds;
+                }
+                if voice.fall.as_mut().is_some_and(|fall| fall.tick(seconds)) {
+                    self.lungs.release(index);
+                }
                 if voice.mute.is_closed() || (!voice.held && voice.level < 2.0e-5) {
                     voice.sounding = false;
                     continue;

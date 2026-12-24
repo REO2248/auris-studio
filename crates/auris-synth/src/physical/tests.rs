@@ -2790,7 +2790,7 @@ fn every_technique_control_starts_on_the_way_the_instrument_was_always_played() 
         (Model::TinWhistle, 2),
         (Model::Shakuhachi, 3),
         (Model::Ocarina, 3),
-        (Model::Brass, 2),
+        (Model::Brass, 5),
         (Model::Harp, 2),
         (Model::Timpani, 2),
         (Model::Taiko, 2),
