@@ -250,9 +250,11 @@ pub(super) const fn seat(body: u8) -> f32 {
 }
 
 /// Decibels from pascals at a metre to the kit's scale. Measured: each is what brings the
-/// loudest pad of the body, at full velocity, to its place in the section.
+/// loudest pad of the body, at full velocity, to its place in the section. The whip stands four
+/// decibels under the place it was meant for: it is all crack, and at the loudness of the rest
+/// it would go over full scale.
 pub(super) const fn trim_db(body: u8) -> f32 {
     [
-        -32.4, -32.2, -31.8, -31.2, -27.2, -30.9, -40.7, -40.0, -40.1, -48.5, -18.9,
+        -32.4, -32.2, -31.8, -31.2, -27.2, -30.9, -40.7, -44.5, -40.1, -48.5, -18.9,
     ][body as usize]
 }

@@ -181,8 +181,16 @@ struct Place {
 #[derive(Clone, Copy, Default)]
 struct Voice {
     body: Option<usize>,
-    /// The key of a held pad is still down.
+    /// Its key is still down, which matters to a roll and to the picture.
     down: bool,
+    /// It is the roll of a held pad.
+    rolls: bool,
+}
+
+impl Voice {
+    fn is_rolling(&self) -> bool {
+        self.rolls && self.down
+    }
 }
 
 /// A body as the voices see it.
@@ -261,7 +269,7 @@ impl Concert {
     fn speaks(&self, voice: usize) -> Option<Body> {
         let state = self.voices.get(voice)?;
         let body = *self.bodies.get(state.body?)?;
-        (body.newest == Some(voice) || state.down).then_some(body)
+        (body.newest == Some(voice) || state.is_rolling()).then_some(body)
     }
 
     /// Takes `voice` off the body it last played, before it plays `next`. A `stolen` voice was
@@ -276,7 +284,7 @@ impl Concert {
         let heir = self
             .voices
             .iter()
-            .position(|other| other.body == Some(old) && other.down);
+            .position(|other| other.body == Some(old) && other.is_rolling());
         let Some(body) = self.bodies.get_mut(old) else {
             return;
         };
@@ -350,7 +358,8 @@ impl Engine for Concert {
         if let Some(slot) = self.voices.get_mut(voice) {
             *slot = Voice {
                 body: Some(place.body),
-                down: place.pad.held,
+                down: true,
+                rolls: place.pad.held,
             };
         }
         let Some(body) = self.bodies.get_mut(place.body) else {
@@ -372,7 +381,7 @@ impl Engine for Concert {
         let Some(slot) = self.voices.get_mut(voice) else {
             return;
         };
-        if !std::mem::take(&mut slot.down) {
+        if !std::mem::take(&mut slot.down) || !slot.rolls {
             return;
         }
         let body = slot.body.and_then(|body| self.bodies.get_mut(body));

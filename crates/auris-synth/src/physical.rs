@@ -24,6 +24,7 @@
 //! | Handpan | the tuned modes of a steel dome or its tongues over a vessel of air, or of a wine glass with water in it | a fingertip, or a wet one drawn round the rim |
 //! | Timpani | a head whose modes the kettle's air brings to a fifth, an octave and a tenth | a felt stick, once or in a roll |
 //! | Melodic Percussion | twin hides on a barrel of air, a tom's plastic head, an oscillator its pad throws sharp, an iron cone, a wooden lip over a slot | a bachi or a stick, once or in a roll |
+//! | Concert Percussion | a kit of unpitched things, a bank of modes under each pad: hollow wooden blocks, a pair of cymbals, an anvil, two boards on a hinge, a wheel's box, a gourd, a box of pins | a mallet or a hammer solved against the body, the air between closing boards, a stick or a tongue passing ridges, pins loose in their holes |
 //! | Reeds | an air column closed at the reed, or a cone: a cylinder with its missing tip beside it | the reed as a pressure-controlled valve |
 //! | Saxophone | a wide cone of brass, the mouthpiece standing in for its missing apex | one cane reed rolling shut along a curved facing |
 //! | Folk Reed | a chanter, a shanai's cone with its brass bell, or a duduk's cylinder, over the drones | a double reed as a pressure-controlled valve, fed by the lips or by a bag |
@@ -65,7 +66,6 @@ mod bells;
 pub(crate) mod body;
 mod bowed;
 mod brass;
-#[allow(dead_code)] // Registered as a model once a section of it is built.
 mod concert;
 #[allow(dead_code)] // The percussion that uses the rest of it is on its way.
 mod coupled;
@@ -122,6 +122,7 @@ pub(crate) const TICK: usize = 32;
 /// | Harpsichord | a third of the partials | every partial that can be heard but the bass's highest | half as many again in the bass |
 /// | Guitar, Electric Guitar, Bass, Folk Strings, Sitar & Banjo | half the partials | as the piano | as the piano |
 /// | Mallet, Bell, Handpan, Melodic Percussion | the lowest modes | every mode | as Standard |
+/// | Concert Percussion | as Standard | every mode | as Standard |
 /// | Strings, Folk Bowed, Reeds, Saxophone, Folk Reed, Whistles, Bamboo Flute, Vessel Flute | the loop at the host rate | the loop at twice the host rate | as Standard |
 ///
 /// The bow, the reed and the jet are discontinuous: a string lets go of the bow in a single
@@ -205,6 +206,8 @@ pub enum Model {
     /// Melodic percussion: a taiko, a concert tom, an electronic drum, an agogo bell and a
     /// woodblock, each tuned to its key.
     Taiko,
+    /// Concert percussion: a kit of the orchestra's unpitched instruments, one under each pad.
+    ConcertPercussion,
     /// Electric pianos: struck tines, struck reeds and a clavinet's strings, each through the
     /// pickup that makes its sound.
     ElectricPiano,
@@ -230,7 +233,7 @@ pub enum Model {
 
 impl Model {
     /// Every physical instrument, ordered by how it is set going.
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::Piano,
         Self::ElectricPiano,
         Self::Harpsichord,
@@ -248,6 +251,7 @@ impl Model {
         Self::Handpan,
         Self::Timpani,
         Self::Taiko,
+        Self::ConcertPercussion,
         Self::Clarinet,
         Self::Saxophone,
         Self::Bagpipe,
@@ -280,6 +284,7 @@ impl Model {
             Self::Harp => "auris.physical.harp",
             Self::Timpani => "auris.physical.timpani",
             Self::Taiko => "auris.physical.taiko",
+            Self::ConcertPercussion => "auris.physical.concert_percussion",
             Self::ElectricPiano => "auris.physical.electric_piano",
             Self::Harpsichord => "auris.physical.harpsichord",
             Self::Koto => "auris.physical.koto",
@@ -330,6 +335,7 @@ impl Model {
             Self::Harp => "Physical Harp",
             Self::Timpani => "Physical Timpani",
             Self::Taiko => "Physical Melodic Percussion",
+            Self::ConcertPercussion => "Physical Concert Percussion",
             Self::ElectricPiano => "Physical Electric Piano",
             Self::Harpsichord => "Physical Harpsichord",
             Self::Koto => "Physical Folk Strings",
@@ -381,6 +387,9 @@ impl Model {
             Self::Taiko => {
                 "Taiko, melodic tom, synth drum, agogo, woodblock: tuned drums and blocks, struck"
             }
+            Self::ConcertPercussion => {
+                "Temple blocks, finger cymbals, anvil, whip, ratchet, guiro, vibraslap: a pad each"
+            }
             Self::ElectricPiano => {
                 "Tine and reed electric pianos and a clavinet: struck steel, heard by its pickup"
             }
@@ -426,6 +435,8 @@ impl Model {
             Self::Timpani => StereoImage::new(48.0, 12.0, 0.3),
             // A row of drums and blocks before the player, the deepest at the left hand.
             Self::Taiko => StereoImage::new(56.0, 24.0, 0.30),
+            // Every pad has a seat of its own, about the middle.
+            Self::ConcertPercussion => StereoImage::new(64.0, 24.0, 0.0),
             Self::ElectricPiano => StereoImage::new(64.5, 36.0, 0.45),
             Self::Harpsichord => StereoImage::new(60.0, 32.0, 0.45),
             Self::Koto => StereoImage::new(64.0, 26.0, 0.28),
@@ -474,17 +485,16 @@ impl Model {
     }
 
     /// A kit's authored map: a named lane for every pad, and the roles a written beat plays,
-    /// a kick among them. `None` for an instrument whose keys are pitches, as all of them are
-    /// so far.
+    /// a kick among them. `None` for an instrument whose keys are pitches.
     pub fn drum_map(self) -> Option<DrumMap> {
-        None
+        (self == Self::ConcertPercussion).then(concert::drum_map)
     }
 
     /// What a frontend draws this instrument's bodies as.
     pub const fn geometry(self) -> MotionGeometry {
         match self {
             Self::Mallet | Self::ElectricPiano => MotionGeometry::Bar,
-            Self::Timpani | Self::Taiko => MotionGeometry::Membrane,
+            Self::Timpani | Self::Taiko | Self::ConcertPercussion => MotionGeometry::Membrane,
             Self::Bell | Self::Handpan => MotionGeometry::Shell,
             Self::Clarinet
             | Self::Saxophone
@@ -511,6 +521,8 @@ impl Model {
             | Self::Taiko => 16,
             Self::Harp | Self::ElectricPiano | Self::Harpsichord => 24,
             Self::Timpani => 8,
+            // One for each body the finished kit has, and eight for rolls and strokes on top.
+            Self::ConcertPercussion => 25,
             Self::Bass
             | Self::Clarinet
             | Self::Saxophone
@@ -536,6 +548,7 @@ impl Model {
             Self::Handpan => Box::new(handpan::Shells::new()),
             Self::Timpani => Box::new(kettle::Kettle::new()),
             Self::Taiko => Box::new(taiko::Drums::new()),
+            Self::ConcertPercussion => Box::new(concert::Concert::new()),
             Self::Harpsichord => Box::new(harpsichord::Harpsichord::new()),
             Self::Koto => Box::new(folk::Folk::new()),
             Self::Sitar => Box::new(sitar::WorldStrings::new()),
@@ -570,6 +583,7 @@ impl Model {
             Self::Handpan => handpan::descriptors(),
             Self::Timpani => kettle::descriptors(),
             Self::Taiko => taiko::descriptors(),
+            Self::ConcertPercussion => concert::descriptors(),
             Self::Harpsichord => harpsichord::descriptors(),
             Self::Koto => folk::descriptors(),
             Self::Sitar => sitar::descriptors(),
@@ -615,6 +629,9 @@ impl Model {
             Self::Harp => 0.718,
             Self::Timpani => 0.473,
             Self::Taiko => 0.610,
+            // shortcut: set for the roles of the kit's first section, to be measured again when
+            // the drums' take them.
+            Self::ConcertPercussion => 7.13,
             Self::ElectricPiano => 0.564,
             Self::Harpsichord => 0.687,
             Self::Koto => 1.058,

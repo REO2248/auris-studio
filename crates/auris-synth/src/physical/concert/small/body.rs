@@ -24,7 +24,7 @@ const FADE: f32 = 0.002;
 /// Seconds in which the seat follows the width control.
 const GLIDE: f32 = 0.010;
 /// Size of the picture against full scale.
-const DISPLAY: f32 = 4.0;
+const DISPLAY: f32 = 3.0;
 /// Modes that take impulses directly; the bodies that are scraped or rattled have no more.
 pub(super) const RUNG: usize = 8;
 
@@ -178,10 +178,6 @@ impl Body {
                 Drive::Scraped(guiro) => guiro.is_moving(),
                 Drive::Turned(ratchet) => ratchet.is_moving(),
             }
-    }
-
-    pub(super) fn modes(&self) -> &[Mode] {
-        &self.modes[..self.count]
     }
 
     /// Tunes the body by `tuning` and muffles it by `damping`, ringing or not.
@@ -435,11 +431,6 @@ impl Body {
     #[cfg(test)]
     pub(super) fn phasor(&self, index: usize) -> (f32, f32) {
         self.rotors.at(index)
-    }
-
-    #[cfg(test)]
-    pub(super) fn place(&mut self, index: usize, re: f32, im: f32) {
-        self.rotors.place(index, re, im);
     }
 }
 

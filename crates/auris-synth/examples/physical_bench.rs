@@ -47,6 +47,16 @@ fn chord(model: Model, count: usize) -> Vec<u8> {
         Model::Harp => (36, 96),
         Model::Timpani => (40, 57),
         Model::Taiko => (36, 76),
+        Model::ConcertPercussion => {
+            // A kit has nothing between its pads. More notes than pads go round again.
+            let pads = model.drum_map().unwrap_or_default().lanes;
+            return pads
+                .iter()
+                .map(|lane| lane.note)
+                .cycle()
+                .take(count)
+                .collect();
+        }
         Model::Harpsichord => (31, 88),
         Model::Koto => (48, 86),
         Model::Sitar => (48, 86),
