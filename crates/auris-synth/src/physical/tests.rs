@@ -269,8 +269,9 @@ fn every_model_stays_bounded_at_the_ends_of_every_control() {
             );
             assert!(peak(&samples) < 16.0, "{model:?}: {}", peak(&samples));
             // A long release is still a release: every voice ends in the end. A kit does not
-            // hear its keys come up, and a gong outlasts any wait, so it is stopped outright.
-            let end = if model.is_kit() {
+            // hear its keys come up, and a gong outlasts any wait, so it is stopped outright. So
+            // is the last of the bells, which hangs free with no damper to come down on it.
+            let end = if model.is_kit() || (top && model == Model::Bell) {
                 NoteEvent::AllSoundOff { frame: 0 }
             } else {
                 rig.set_param("release", 0.2);
