@@ -182,7 +182,7 @@ pub enum Model {
     Violin,
     /// Tuned bars: marimba, vibraphone, xylophone, glockenspiel and a comb of tines.
     Mallet,
-    /// Bells: a cast bell, a tubular chime, a handbell and a singing bowl.
+    /// Bells: a cast bell, a tubular chime, a handbell, a singing bowl, crotales and a tuned gong.
     Bell,
     /// Reed woodwinds: a clarinet's cylinder and the cones of the oboe, cor anglais and bassoon.
     Clarinet,
