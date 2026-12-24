@@ -373,8 +373,8 @@ pub fn family_hint(track: &auris_core::Track) -> PresetFamily {
     }
     let name = format!("{id} {}", track.name).to_lowercase();
     let any = |words: &[&str]| words.iter().any(|word| name.contains(word));
-    if any(&["bassoon"]) {
-        // Before the basses: a bassoon is a wind.
+    if any(&["bassoon", "clarinet"]) {
+        // Before the basses: a bassoon and a bass clarinet are winds.
         PresetFamily::Woodwinds
     } else if any(&["trombone", "euphonium"]) {
         // Before the basses: a bass trombone is brass.
@@ -389,9 +389,7 @@ pub fn family_hint(track: &auris_core::Track) -> PresetFamily {
         PresetFamily::Strings
     } else if any(&["trumpet", "horn", "brass", "tuba"]) {
         PresetFamily::Brass
-    } else if any(&[
-        "flute", "clarinet", "sax", "oboe", "bassoon", "whistle", "wind",
-    ]) {
+    } else if any(&["flute", "sax", "oboe", "whistle", "wind"]) {
         PresetFamily::Woodwinds
     } else if any(&["synth", "chiptune", "fm", "pad", "lead", "arp"]) {
         PresetFamily::Synth
@@ -614,6 +612,10 @@ mod tests {
         let clarinet = "auris.physical.clarinet";
         assert_eq!(
             suggested("Clarinet", clarinet, line(960)),
+            Some("woodwind_solo")
+        );
+        assert_eq!(
+            suggested("Bass clarinet", clarinet, line(960)),
             Some("woodwind_solo")
         );
         assert_eq!(

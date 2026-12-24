@@ -95,6 +95,7 @@ impl SoundIcon {
             Self::Synth
         } else if has(&[
             "bassoon",
+            "contrabassoon",
             "sax",
             "saxophone",
             "oboe",
@@ -224,6 +225,9 @@ mod tests {
             ("Guitar Collection / Warm mystery [0:24]", SoundIcon::Sound),
             ("Piano Library / Nylon Gtr [0:1]", SoundIcon::Guitar),
             ("Bassoon", SoundIcon::Wind),
+            ("Bass clarinet", SoundIcon::Wind),
+            ("Contrabassoon", SoundIcon::Wind),
+            ("Alto flute", SoundIcon::Wind),
             ("English Horn", SoundIcon::Wind),
             ("English-Horn", SoundIcon::Wind),
             ("Bass Drum", SoundIcon::Drum),

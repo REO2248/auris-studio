@@ -876,6 +876,9 @@ pub fn factory_sound_families() -> &'static [SoundFamily] {
                     ("Oboe", &[("instrument", 1.0)]),
                     ("Cor anglais", &[("instrument", 2.0)]),
                     ("Bassoon", &[("instrument", 3.0)]),
+                    ("Bass clarinet", &[("instrument", 4.0), ("vibrato", 0.0)]),
+                    ("Contrabassoon", &[("instrument", 5.0), ("vibrato", 0.0)]),
+                    ("E-flat clarinet", &[("instrument", 6.0), ("vibrato", 0.0)]),
                     (
                         "Soft clarinet",
                         &[
@@ -1080,6 +1083,10 @@ pub fn factory_sound_families() -> &'static [SoundFamily] {
                 &[
                     ("Tin whistle", &[]),
                     ("Flute", &[("instrument", 1.0)]),
+                    (
+                        "Alto flute",
+                        &[("instrument", 3.0), ("release", 0.3), ("attack", 0.06)],
+                    ),
                     ("Piccolo", &[("instrument", 2.0)]),
                     (
                         "Soft whistle",
@@ -1456,6 +1463,10 @@ pub(crate) fn factory_sound_tags(name: &str) -> &'static str {
         "Grand finale" => "percussion orchestra tam-tam gong climax cinematic epic",
         "Latin timbales" => "percussion latin timbales salsa cascara guiro vibraslap",
         "Low hand drum" => "percussion djembe hand drum african low",
+        "Bass clarinet" => "bass clarinet orchestra woodwind low dark",
+        "Contrabassoon" => "contrabassoon double bassoon contrafagotto orchestra woodwind low dark",
+        "E-flat clarinet" => "Eb piccolo clarinet orchestra woodwind bright high",
+        "Alto flute" => "alto flute orchestra woodwind low dark mellow",
         _ => "",
     }
 }
@@ -1537,11 +1548,15 @@ mod tests {
     /// the low strings and the bass choir lower, the small steel bars higher.
     fn patch_register(name: &str, id: &str) -> u8 {
         match name {
-            "Contrabass" | "Electric upright bass" | "Electric upright pizzicato" => 36,
+            "Contrabass"
+            | "Contrabassoon"
+            | "Electric upright bass"
+            | "Electric upright pizzicato" => 36,
             "Electric cello" | "Cello" | "Bass choir" | "Trombone" | "Plunger trombone"
-            | "Euphonium" | "Bassoon" | "Morin khuur" => 48,
+            | "Euphonium" | "Bassoon" | "Bass clarinet" | "Morin khuur" => 48,
             "Tenor saxophone" | "Growl tenor sax" => 53,
-            "Soprano saxophone" => 67,
+            "Soprano saxophone" | "E-flat clarinet" => 67,
+            "Alto flute" => 60,
             "Baritone saxophone" => 41,
             "Piccolo" => 86,
             "Bass trombone" => 40,

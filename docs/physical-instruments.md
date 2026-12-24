@@ -46,10 +46,10 @@ that wave sample by sample.
 | Bell | Paired modes that beat as they ring: a cast bell, a tubular bell, a handbell, a singing bowl (struck or rim-rubbed), crotales, a tuned gong | Bell, hardness, where round the rim it is struck, warble, technique |
 | Timpani | A head whose modes the kettle's air brings to a fifth, an octave and a tenth over the note, struck with felt, once or in a roll | Mallet hardness, how far in from the rim it lands, decay, damping, release, technique, roll rate |
 | Melodic Percussion | Twin-hide nagado taiko with air-coupled barrel and rim clack, concert melodic tom, 80s swept synth drum, split-pair agogo bell, or slotted woodblock | Instrument (Taiko, Melodic Tom, Synth Drum, Agogo, Woodblock), stick hardness, strike position, pitch sweep, decay, damping, shell & noise, release, technique (Single, Roll), roll rate |
-| Reeds | A reed valve on a cylinder of air closed at the reed, a clarinet; or on a cone, an oboe, a cor anglais and a bassoon | Instrument, breath pressure, reed stiffness, breath noise, attack, vibrato, legato, technique, breathing, lung capacity, key noise |
+| Reeds | A reed valve on a cylinder of air closed at the reed, a clarinet, an E-flat clarinet, a bass clarinet; or on a cone, an oboe, a cor anglais, a bassoon and a contrabassoon | Instrument, breath pressure, reed stiffness, breath noise, attack, vibrato, legato, technique, breathing, lung capacity, key noise |
 | Saxophone | A single-reed valve on a wide parabolic-flared brass cone with bell radiation, growl and subtone: alto, tenor, soprano, baritone | Instrument, breath pressure, reed stiffness, breath noise, attack, release, vibrato, legato, technique, breathing, lung capacity, key noise |
 | Folk Reed | Arm-squeezed bagpipe with conical chanter, three drones and finger grace cuts, flared-brass-bell shanai with shruti drone, or wide-reed apricot-wood cylindrical duduk | Instrument (Bagpipe, Shanai, Duduk), breath pressure, reed stiffness, breath noise, bag & shruti drones, bell & wood, slide time, attack, release, vibrato, legato, technique (Normal, Grace Cut, Flutter), finger noise |
-| Whistles | An air jet across the window of an open pipe: a tin whistle, a flute, a piccolo, a recorder | Instrument, breath pressure, jet shape, breath noise, attack, vibrato, legato, technique, breathing, lung capacity, key noise |
+| Whistles | An air jet across the window of an open pipe: a tin whistle, a flute, an alto flute, a piccolo, a recorder | Instrument, breath pressure, jet shape, breath noise, attack, vibrato, legato, technique, breathing, lung capacity, key noise |
 | Bamboo Flute | End-blown shakuhachi with meri head-nod and mura-iki breath burst, dizi coupled to a nonlinear dimo reed membrane, or closed-pipe pan flute | Instrument (Shakuhachi, Dizi, Pan Flute), breath pressure, jet shape, breath noise, dimo membrane, meri head-nod, attack, release, vibrato, legato, technique |
 | Vessel Flute | Closed-cavity Helmholtz resonator with quarter-period jet delay and no pipe harmonic series: terracotta ocarina, blown glass bottle, or unglazed clay xun | Instrument (Ocarina, Blown Bottle, Xun), breath pressure, jet shape, breath noise, vessel tone, breath scoop, attack, release, vibrato, legato, technique (Normal, Overblown Chiff, Flutter), finger noise |
 | Brass | Lips buzzing as a valve into a tube that flares into a bell; the wave steepening on its way there, open or muted: trumpet, horn, trombone, tuba, flugelhorn, bass trombone, euphonium | Instrument, mute (Open, Straight, Cup, Harmon, Wah Mute Stem In, Plunger, Stopped Hand), mute opening, breath pressure, brassiness, breath noise, attack, vibrato, legato, technique, breathing, lung capacity, key noise |
@@ -266,6 +266,17 @@ Some of what these do is worth knowing before you hear it.
   reed pulls its note further than a player would leave it, so the model times each period
   and moves the bore, as it does for the brass; the tongue starts the reed on the note
   fingered, or a low note would squeal on one of its harmonics.
+- **The bass clarinet, the E-flat clarinet and the contrabassoon** are the same reed on other
+  bores: two cylinders, one longer and one shorter than the clarinet's, and a long cone. The bore
+  and the reed set the pitch, how a note begins and where it speaks. What makes a contrabassoon
+  sound like one, a band near 320 Hz that stays where it is whatever the note, its quiet
+  fundamental and the way it brightens as it is blown, is a filter fitted to recordings, as the
+  oboe's and the cor anglais's are. Let go, these three are stopped by the tongue, which shuts the
+  reed on a bore that rings on for a moment. A long downward slur on the contrabassoon is
+  tongued. **The alto flute** is the flute a fourth down, and softly blown under G4 it has almost
+  no octave. The clarinets and the alto flute were fitted to the University of Iowa recordings,
+  the contrabassoon to a published microphone-array set that has no medium dynamic, so its *mf*
+  is a guess.
 - **A flute's jet is longer than a whistle's.** Its low notes carry a strong octave, it
   breathes more, and it brightens more as it is blown harder. A piccolo is voiced as the
   flute, an octave up.
@@ -548,6 +559,8 @@ closer.
 | Bass trombone, the same | 105 single notes, keys 24 to 59; every second one held out | 3.3 dB mean, worst 6.2 | — |
 | Timpani, partials over time | five drums struck *forte*, 90–190 Hz | 2.0 dB | — |
 | Harp, decay rate of the fundamental | VSCO-2 harp, 23 notes E1–F7 | a factor of 1.25 (median, either way) | — |
+| Bass clarinet, E-flat clarinet, alto flute, first ten harmonics | register medians at *pp*, *mf*, *ff* | 4.8, 4.8, 4.6 dB | — |
+| Contrabassoon, the same | register medians at *pp* and *ff*; note by note over sixteen harmonics it is 4.9 to 5.0 dB | 2.7 dB | — |
 | Flute and double reeds, first ten harmonics | flute without vibrato, oboe, bassoon at *pp*, *mf*, *ff*; the middle note of each capture held out | 8.0, 10.7, 8.0 dB | — |
 
 The last column is the instruments these replaced, which were fitted to the recordings in the

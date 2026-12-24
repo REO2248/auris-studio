@@ -45,7 +45,7 @@ combined with effects and saved as a new user sound.
 | Bass | Finger bass, Pick bass, Muted bass, Upright bass, Slap bass |
 | Bell | Classic bell, Soft bell, Bright bell, Tubular bells, Handbell, Singing bowl, Crotales, Tuned gong |
 | Mallet | Marimba, Vibraphone, Xylophone, Glockenspiel, Celesta, Worn celesta, Dream celesta, Kalimba, Music box, Hard mallet, Muted mallet |
-| Reed winds | Clarinet, Soft clarinet, Breathy clarinet |
+| Reed winds | Clarinet, Bass clarinet, Contrabassoon, E-flat clarinet, Soft clarinet, Breathy clarinet |
 | Hammered strings | Hammered dulcimer, Bright dulcimer, Muted dulcimer |
 | Whistles | Tin whistle, Soft whistle, Airy whistle, Recorder |
 | Choir | Mixed choir, Soprano choir, Tenor choir, Bass choir |

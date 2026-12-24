@@ -461,6 +461,10 @@ const PLUGIN_NAMES: &[(&str, &str)] = &[
     ("Grand finale", "グランドフィナーレ"),
     ("Latin timbales", "ラテン・ティンバレス"),
     ("Low hand drum", "ロー・ハンドドラム"),
+    ("Bass clarinet", "バスクラリネット"),
+    ("Contrabassoon", "コントラファゴット"),
+    ("E-flat clarinet", "E♭クラリネット"),
+    ("Alto flute", "アルトフルート"),
 ];
 
 /// Japanese versions of the one-line descriptions shown in the plugin browser.
@@ -626,16 +630,16 @@ const PLUGIN_DESCRIPTIONS: &[(&str, &str)] = &[
         "チューブラーベル・ハンドベル・シンギングボウル・クロタル・音階ゴングなど。対になったモードがうなりながら鳴る打楽器",
     ),
     (
-        "Clarinet, oboe, cor anglais, bassoon: a reed valve on a cylinder or a cone of air",
-        "クラリネット・オーボエ・コーラングレ・ファゴット。リードの弁と円筒や円錐の気柱で鳴らす木管楽器",
+        "Clarinets from E-flat to bass, oboe, cor anglais, bassoon, contrabassoon: a reed valve on a cylinder or a cone of air",
+        "E♭管からバスまでのクラリネット・オーボエ・コーラングレ・ファゴット・コントラファゴット。リードの弁と円筒や円錐の気柱で鳴らす木管楽器",
     ),
     (
         "Alto, tenor, soprano, baritone: a single reed rolling shut on a wide cone of brass",
         "アルト・テナー・ソプラノ・バリトン。広い真鍮の円錐管と湾曲したフェイシングに閉じるシングルリードを再現",
     ),
     (
-        "Tin whistle, flute, piccolo: an air jet across an open pipe",
-        "ティンホイッスル・フルート・ピッコロ。開いた管の歌口を横切る空気ジェットで鳴らす笛",
+        "Tin whistle, flute, alto flute, piccolo: an air jet across an open pipe",
+        "ティンホイッスル・フルート・アルトフルート・ピッコロ。開いた管の歌口を横切る空気ジェットで鳴らす笛",
     ),
     (
         "A concert harp: a gut string for every note, plucked by the fingertips",
@@ -1567,6 +1571,10 @@ const CHOICES: &[(&str, &str)] = &[
     ("On", "オン"),
     ("Medium", "ミディアム"),
     ("Large", "ラージ"),
+    ("Bass Clarinet", "バスクラリネット"),
+    ("Contrabassoon", "コントラファゴット"),
+    ("E-flat Clarinet", "E♭クラリネット"),
+    ("Alto Flute", "アルトフルート"),
 ];
 
 const PARAMETER_DESCRIPTIONS: &[(&str, &str)] = &[

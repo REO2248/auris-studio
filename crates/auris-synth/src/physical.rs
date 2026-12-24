@@ -367,7 +367,7 @@ impl Model {
                 "Handpan, steel tongue drum, glass harp: tuned steel and crystal, struck or rubbed"
             }
             Self::Clarinet => {
-                "Clarinet, oboe, cor anglais, bassoon: a reed valve on a cylinder or a cone of air"
+                "Clarinets from E-flat to bass, oboe, cor anglais, bassoon, contrabassoon: a reed valve on a cylinder or a cone of air"
             }
             Self::Saxophone => {
                 "Alto, tenor, soprano, baritone: a single reed rolling shut on a wide cone of brass"
@@ -375,7 +375,9 @@ impl Model {
             Self::Bagpipe => {
                 "Bagpipe, shanai, duduk: folk double reeds, with a bag, a brass bell and drones"
             }
-            Self::TinWhistle => "Tin whistle, flute, piccolo: an air jet across an open pipe",
+            Self::TinWhistle => {
+                "Tin whistle, flute, alto flute, piccolo: an air jet across an open pipe"
+            }
             Self::Shakuhachi => {
                 "Shakuhachi, dizi, pan flute: breath across bamboo, a buzzing skin, a stopped pipe"
             }
