@@ -6,6 +6,20 @@
 //! stroke, or a roll for as long as its key is down. This file is what the three sections share:
 //! which key is which pad, which voice speaks for a body, when a roll ends, and the map a drum
 //! track starts with. Everything that sounds is in the sections.
+//!
+//! # How loud the pads are to one another
+//!
+//! No published measurement gives these instruments' levels side by side, so a body is set by the
+//! loudness of its loudest 400 ms, K-weighted, struck at velocity 0.8 with the controls at rest:
+//!
+//! | Rule | Bodies |
+//! |---|---|
+//! | As loud as a djembe tone, the kit's reference | djembe, both timbales, tenor drum, each temple block, finger cymbals, whip, ratchet, guiro, vibraslap |
+//! | Four decibels louder, to stand out of an ensemble [assumed] | tam-tam, field drum, anvil |
+//!
+//! What is set is the pad that plays the body plainly, or the mean of the two where neither is
+//! the plain one: the anvil's face and horn, the guiro's short and long stroke. Every other
+//! stroke on a body, the rolls among them, keeps the level the model gives it against that one.
 
 use auris_core::motion::MotionVoice;
 use auris_core::{DrumMap, DrumRole, ParamDescriptor};
@@ -97,14 +111,12 @@ pub(super) struct Part {
     pub new: fn() -> Box<dyn Section>,
 }
 
-#[allow(dead_code)] // Joins `PARTS` when the section is built.
 const METAL: Part = Part {
     pads: metal::PADS,
     bodies: metal::BODIES,
     descriptors: metal::descriptors,
     new: || Box::new(metal::Metal::new()),
 };
-#[allow(dead_code)] // Joins `PARTS` when the section is built.
 const DRUMS: Part = Part {
     pads: drums::PADS,
     bodies: drums::BODIES,
@@ -118,16 +130,15 @@ const SMALL: Part = Part {
     new: || Box::new(small::Small::new()),
 };
 
-/// The sections the kit has: a key of one that is missing is silent and has no lane.
-const PARTS: &[Part] = &[SMALL];
+/// The kit's sections, in the order their controls come.
+const PARTS: &[Part] = &[METAL, DRUMS, SMALL];
 
-/// The pads a written beat plays. With all three sections in they are Kick 24, Snare 29,
-/// ClosedHat 28 and Tom 66; these stand in while the drums are missing.
+/// The pads a written beat plays: djembe bass, field drum, timbale shell and low timbale.
 const ROLES: [(DrumRole, u8); 4] = [
-    (DrumRole::Kick, 88),
-    (DrumRole::Snare, 95),
-    (DrumRole::ClosedHat, 73),
-    (DrumRole::Tom, 90),
+    (DrumRole::Kick, 24),
+    (DrumRole::Snare, 29),
+    (DrumRole::ClosedHat, 28),
+    (DrumRole::Tom, 66),
 ];
 
 /// Seconds after a held key comes up in which the same roll can still be taken on without a new

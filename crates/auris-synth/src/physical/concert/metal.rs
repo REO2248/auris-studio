@@ -37,7 +37,7 @@ pub(super) const PADS: &[Pad] = &[
 const SIZES: &[Cow<'static, str>] = &[Cow::Borrowed("Medium"), Cow::Borrowed("Large")];
 
 /// Gain of each size: a half-hard stroke is as loud on both.
-const TRIM: [f32; 2] = [0.124, 0.186];
+const TRIM: [f32; 2] = [0.075_6, 0.113_4];
 /// Share of its loudness a stroke loses or gains across half of the bloom control that is given
 /// back, as a power of the 64-fold change in the strength of the cascade.
 const BLOOM_LEVEL: f32 = 0.083;

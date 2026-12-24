@@ -67,7 +67,6 @@ pub(crate) mod body;
 mod bowed;
 mod brass;
 mod concert;
-#[allow(dead_code)] // The percussion that uses the rest of it is on its way.
 mod coupled;
 mod eastern_bowed;
 mod epiano;
@@ -122,7 +121,7 @@ pub(crate) const TICK: usize = 32;
 /// | Harpsichord | a third of the partials | every partial that can be heard but the bass's highest | half as many again in the bass |
 /// | Guitar, Electric Guitar, Bass, Folk Strings, Sitar & Banjo | half the partials | as the piano | as the piano |
 /// | Mallet, Bell, Handpan, Melodic Percussion | the lowest modes | every mode | as Standard, a celesta's blow in finer steps |
-/// | Concert Percussion | as Standard | every mode | as Standard |
+/// | Concert Percussion | fewer modes in the drums and the tam-tam, the small instruments as Standard | every mode | more modes in the timbales and djembe |
 /// | Strings, Folk Bowed, Reeds, Saxophone, Folk Reed, Whistles, Bamboo Flute, Vessel Flute | the loop at the host rate | the loop at twice the host rate | as Standard |
 ///
 /// The bow, the reed and the jet are discontinuous: a string lets go of the bow in a single
@@ -394,7 +393,7 @@ impl Model {
                 "Taiko, melodic tom, synth drum, agogo, woodblock: tuned drums and blocks, struck"
             }
             Self::ConcertPercussion => {
-                "Temple blocks, finger cymbals, anvil, whip, ratchet, guiro, vibraslap: a pad each"
+                "Tam-tam, field and tenor drum, timbales, djembe, temple blocks, anvil and more: a pad each"
             }
             Self::ElectricPiano => {
                 "Tine and reed electric pianos and a clavinet: struck steel, heard by its pickup"
@@ -637,9 +636,7 @@ impl Model {
             Self::Harp => 0.718,
             Self::Timpani => 0.473,
             Self::Taiko => 0.610,
-            // shortcut: set for the roles of the kit's first section, to be measured again when
-            // the drums' take them.
-            Self::ConcertPercussion => 7.13,
+            Self::ConcertPercussion => 7.77,
             Self::ElectricPiano => 0.564,
             Self::Harpsichord => 0.687,
             Self::Koto => 1.058,

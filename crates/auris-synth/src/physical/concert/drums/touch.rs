@@ -156,6 +156,7 @@ impl Hands {
     }
 
     /// Newtons on the head in the last sample.
+    #[cfg(test)]
     pub(super) fn force(&self) -> f32 {
         self.force as f32
     }

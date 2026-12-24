@@ -299,7 +299,7 @@ fn the_shell_is_exact_for_any_block_and_allocates_nothing() {
 
 #[test]
 fn the_whole_key_map_is_there_once() {
-    let all = [METAL, DRUMS, SMALL];
+    let all = PARTS;
     let mut keys: Vec<u8> = all
         .iter()
         .flat_map(|part| part.pads)
@@ -312,7 +312,7 @@ fn the_whole_key_map_is_there_once() {
         .collect();
     assert_eq!(keys, expected);
     assert_eq!(all.iter().map(|part| part.bodies).sum::<usize>(), 17);
-    for part in &all {
+    for part in all {
         assert!(
             part.pads
                 .iter()
@@ -327,7 +327,7 @@ fn the_whole_key_map_is_there_once() {
             assert!(rolls.count() <= 1);
         }
     }
-    let controls = controls(&[METAL, DRUMS, SMALL]);
+    let controls = descriptors();
     for (index, control) in controls.iter().enumerate() {
         assert_eq!(control.id.index(), index, "{}", control.key);
     }
@@ -344,4 +344,88 @@ fn every_pad_has_a_named_lane_and_every_role_a_pad() {
     }
     assert!(map.lanes.is_sorted_by_key(|lane| lane.note));
     assert_eq!(map.voices, ROLES.into_iter().collect());
+}
+
+/// The rule of [`super`]: every body as loud as a djembe tone, or four decibels louder.
+#[test]
+fn the_pads_are_balanced() {
+    let level = |key| loudness(key, 0.8);
+    let tone = level(25);
+    let mut wrong = Vec::new();
+    for (keys, above) in [
+        (&[97][..], 4.0),
+        (&[29], 4.0),
+        (&[94, 102], 4.0),
+        (&[31], 0.0),
+        (&[65], 0.0),
+        (&[66], 0.0),
+        (&[88], 0.0),
+        (&[89], 0.0),
+        (&[90], 0.0),
+        (&[91], 0.0),
+        (&[92], 0.0),
+        (&[93], 0.0),
+        (&[95], 0.0),
+        (&[96], 0.0),
+        (&[73, 74], 0.0),
+        (&[58], 0.0),
+    ] {
+        let mean = keys.iter().map(|key| level(*key)).sum::<f32>() / keys.len() as f32;
+        let miss = mean - tone - above;
+        println!("{keys:?}: {miss:+.1} dB from its place");
+        if miss.abs() > 1.0 {
+            wrong.push((keys, miss));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// Prints how loud every pad is at the velocity the rule is written for and at a *mezzo forte*,
+/// and its peak struck hardest.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn print_balance() {
+    for pad in PARTS.iter().flat_map(|part| part.pads) {
+        let [equal, medium] = [0.8, 0.55].map(|velocity| loudness(pad.key, velocity));
+        let mut rig = Rig::new(
+            Box::new(crate::Physical::new(Model::ConcertPercussion)),
+            RATE,
+            256,
+            2,
+        );
+        let hardest = peak(&rig.render(96_000, &[NoteEvent::note_on(0, pad.key, 1.0)]));
+        println!(
+            "{:3} {:20} {equal:6.1} LUFS at .8 {medium:6.1} at .55, peak {:5.1} dBFS at 1",
+            pad.key,
+            pad.name,
+            20.0 * hardest.log10()
+        );
+    }
+}
+
+/// The loudest 400 ms of `key` in the finished kit, the mean of four strokes.
+fn loudness(key: u8, velocity: f32) -> f32 {
+    use auris_dsp::loudness::LoudnessMeter;
+    let mut rig = Rig::new(
+        Box::new(crate::Physical::new(Model::ConcertPercussion)),
+        RATE,
+        256,
+        2,
+    );
+    let mut sum = 0.0;
+    for _ in 0..4 {
+        let (left, right) = rig.render_stereo(
+            76_800,
+            &[NoteEvent::note_on(0, key, velocity), off(70_000, key)],
+        );
+        let mut meter = LoudnessMeter::new(RATE);
+        let mut loudest = f32::NEG_INFINITY;
+        for (left, right) in left.chunks(4_800).zip(right.chunks(4_800)) {
+            meter.push(left, right);
+            loudest = loudest.max(meter.momentary().unwrap_or(f32::NEG_INFINITY));
+        }
+        sum += loudest / 4.0;
+        rig.render(256, &[NoteEvent::AllSoundOff { frame: 0 }]);
+    }
+    sum
 }

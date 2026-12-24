@@ -159,7 +159,8 @@ struct Seat {
     fade: Fade,
 }
 
-/// From pascal at the djembe's microphone to full scale.
+/// From pascal at the djembe's microphone to full scale. Each drum's own decibels beside it are
+/// what brings it to its place in the kit, for which see [`super`].
 const TRIM: f32 = 0.01;
 
 /// The drums of the kit.
@@ -208,10 +209,10 @@ impl Section for Drums {
             fade: Fade::OPEN,
         };
         self.seats = vec![
-            seat(Box::new(ClosedDrum::field(&bessel, rate)), -0.35, 42.8),
-            seat(Box::new(ClosedDrum::tenor(&bessel, rate)), 0.30, 52.4),
-            seat(Box::new(OpenDrum::timbale_high(&bessel, rate)), 0.40, -2.2),
-            seat(Box::new(OpenDrum::timbale_low(&bessel, rate)), 0.52, 1.0),
+            seat(Box::new(ClosedDrum::field(&bessel, rate)), -0.35, 38.9),
+            seat(Box::new(ClosedDrum::tenor(&bessel, rate)), 0.30, 43.9),
+            seat(Box::new(OpenDrum::timbale_high(&bessel, rate)), 0.40, -0.9),
+            seat(Box::new(OpenDrum::timbale_low(&bessel, rate)), 0.52, -3.9),
             seat(Box::new(OpenDrum::djembe(&bessel, rate)), -0.30, 0.0),
         ];
         self.control();

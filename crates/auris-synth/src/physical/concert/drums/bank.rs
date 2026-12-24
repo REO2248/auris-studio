@@ -82,10 +82,6 @@ impl Bank {
         }
     }
 
-    pub(super) fn table(&self) -> &HeadTable {
-        &self.table
-    }
-
     /// Tunes the lowest `modes` of the head. `damping` multiplies every loss. What rings goes on
     /// from where it is. Never with a hand on the head: its contact was solved for the old poles.
     pub(super) fn tune(&mut self, modes: usize, semitones: f32, damping: f32) {

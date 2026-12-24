@@ -671,20 +671,3 @@ fn the_wires_switch_quietly_under_a_ringing_head() {
     println!("switching the wires: {rise:+.2} dB at most");
     assert!(rise < 1.0, "{rise} dB");
 }
-
-/// Shared scale of the section: a field stroke peaks with a djembe tone.
-#[test]
-fn the_drums_are_balanced() {
-    let level = |key, velocity, params| db(f64::from(peak(&stroke(key, velocity, 0.6, params))));
-    let tone = level(TONE, 0.8, &[]);
-    let field = level(FIELD, 0.8, &[]) - tone;
-    println!("field {field:+.1} dB re the tone");
-    for pad in PADS {
-        println!(
-            "{}: {:+.1} dB re the tone at 1",
-            pad.name,
-            level(pad.key, 1.0, &[]) - level(TONE, 1.0, &[])
-        );
-    }
-    assert!(field.abs() < 1.5);
-}
