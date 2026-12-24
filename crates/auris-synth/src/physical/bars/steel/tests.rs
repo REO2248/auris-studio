@@ -947,6 +947,24 @@ fn it_stands_at_the_level_of_the_rest_of_the_pack() {
     assert!(peak < -1.0, "{peak} dBFS");
 }
 
+#[test]
+fn a_glissando_under_the_pedal_keeps_every_plate() {
+    let mut rig = plates(RATE);
+    let mut events = vec![pedal(0, 1.0)];
+    for index in 0..28 {
+        let (at, key) = (index * 1_714, 60 + index as u8);
+        events.push(NoteEvent::note_on(at as u32, key, 0.6));
+        events.push(off(at + 1_600, key));
+    }
+    rig.render(48_000, &events);
+    assert_eq!(rig.instrument.active_voices(), 28);
+    let after = rig.render(24_000, &[]);
+    for key in 60..88 {
+        let level = line_db(&after, RATE, hz(key));
+        assert!(level > -50.0, "key {key}: {level:.0} dB");
+    }
+}
+
 /// The loudest 50 ms of `samples` as the ear weighs it, in dB(A).
 fn loudest_dba(samples: &[f32]) -> f64 {
     let weight = |hz: f64| {

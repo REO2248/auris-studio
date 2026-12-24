@@ -18,7 +18,7 @@
 //! | Sitar & Banjo | a sitar over its gourd with the strings that ring under it, a banjo on its drum head, or an oud's paired gut | a mizrab, a fingerpick or a risha, and the curved jawari bridge the string rolls along, solved against it |
 //! | Strings | a travelling-wave string per player, on the body of its register | a bow: stick, slip, and the hysteresis between them |
 //! | Folk Bowed | an erhu's string on its python skin, a morin khuur's bundle of hair on its box, a hurdy-gurdy's with its drones | a bow, or a rosined wheel that never turns round, and the loose foot of the buzzing bridge |
-//! | Mallet | a tuned bar over a resonator tube | a yarn or rubber mallet's Hertzian contact |
+//! | Mallet | a tuned bar over a resonator tube, or a celesta's steel plate coupled to its box | a yarn or rubber mallet's Hertzian contact, or a felt hammer solved against the plate |
 //! | Electric Piano | a tine under a tonebar, a weighted reed, or a pinned string, heard through its pickup | a rubber or felt tip's Hertzian contact, or a tangent |
 //! | Bell | the paired modes of a shell | a clapper or a hammer |
 //! | Handpan | the tuned modes of a steel dome or its tongues over a vessel of air, or of a wine glass with water in it | a fingertip, or a wet one drawn round the rim |
@@ -119,7 +119,7 @@ pub(crate) const TICK: usize = 32;
 /// | Piano, Hammered Strings | half the partials | every partial that can be heard | partials up to the band edge |
 /// | Harpsichord | a third of the partials | every partial that can be heard but the bass's highest | half as many again in the bass |
 /// | Guitar, Electric Guitar, Bass, Folk Strings, Sitar & Banjo | half the partials | as the piano | as the piano |
-/// | Mallet, Bell, Handpan, Melodic Percussion | the lowest modes | every mode | as Standard |
+/// | Mallet, Bell, Handpan, Melodic Percussion | the lowest modes | every mode | as Standard, a celesta's blow in finer steps |
 /// | Strings, Folk Bowed, Reeds, Saxophone, Folk Reed, Whistles, Bamboo Flute, Vessel Flute | the loop at the host rate | the loop at twice the host rate | as Standard |
 ///
 /// The bow, the reed and the jet are discontinuous: a string lets go of the bow in a single
@@ -486,7 +486,9 @@ impl Model {
     pub const fn voices(self) -> usize {
         match self {
             Self::Piano => 32,
-            Self::HammeredDulcimer | Self::Mallet | Self::Bell | Self::Handpan => 24,
+            Self::HammeredDulcimer | Self::Bell | Self::Handpan => 24,
+            // A celesta's plates ring for seconds under the pedal, and a glissando wants them all.
+            Self::Mallet => 40,
             Self::Guitar
             | Self::ElectricGuitar
             | Self::Violin
