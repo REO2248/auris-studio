@@ -1,4 +1,5 @@
-//! Bells: a cast bell, a tubular chime, a handbell, a singing bowl and crotales.
+//! Bells: a cast bell, a tubular chime, a handbell, a singing bowl, crotales and a
+//! tuned gong.
 //!
 //! A bell's partials are not a harmonic series, and which ones it has is the whole of its
 //! character. A founder tunes a church bell's lowest five by turning metal off the inside: the
@@ -14,7 +15,7 @@
 //! a pair radiate from different parts of the rim, it is also where the bell's width comes from.
 
 use std::borrow::Cow;
-use std::f32::consts::TAU;
+use std::f32::consts::{FRAC_PI_4, TAU};
 
 use auris_core::motion::MotionVoice;
 use auris_core::{ParamDescriptor, ParamUnit};
@@ -64,6 +65,8 @@ enum Bell {
     Bowl,
     /// Crotales: thick little bronze discs held at the middle, tuned from C6 to C8.
     Crotale,
+    /// A hanging gong with a boss, tuned to a note and struck there with a soft beater.
+    Gong,
 }
 
 const BELLS: &[Cow<'static, str>] = &[
@@ -72,6 +75,7 @@ const BELLS: &[Cow<'static, str>] = &[
     Cow::Borrowed("Handbell"),
     Cow::Borrowed("Singing bowl"),
     Cow::Borrowed("Crotales"),
+    Cow::Borrowed("Tuned gong"),
 ];
 
 /// The lowest three modes of a two-octave set of crotales, C6 to C8, in hertz (Deutsch, Ramirez
@@ -145,6 +149,56 @@ fn crotale(pitch: f32) -> [Partial; 5] {
     })
 }
 
+/// Which of a gong's partials is its octave.
+const GONG_OCTAVE: usize = 2;
+
+/// A gong's modes at `pitch`, as loud as a full stroke makes them. Ratios, decays and the
+/// octave are those of the University of Iowa's four Thai gongs. The upper four stand for the
+/// many modes a real one has there, as loud as its brightness over the first second asks.
+///
+/// The octave is not a mode. It is the square of the fundamental's own motion, so it dies twice
+/// as fast, stands at exactly twice the frequency, and grows two decibels for each of the
+/// fundamental's: `start` sees to the last.
+fn gong(pitch: f32) -> [Partial; PARTIALS] {
+    const DECIBELS: [(f32, f32, u8); PARTIALS] = [
+        (1.0, 0.0, 0),
+        (1.6, -20.0, 2),
+        (2.0, -6.0, 0),
+        (2.03, -26.0, 3),
+        (2.09, -22.0, 3),
+        (2.34, -20.0, 4),
+        (2.45, -22.0, 4),
+        (2.6, -24.0, 5),
+        (3.3, -7.0, 5),
+        (5.2, -7.0, 6),
+        (8.6, -8.0, 7),
+        (14.0, -12.0, 8),
+    ];
+    let hz = hertz(pitch);
+    let fundamental = (10.5 * (hz / 266.0).powf(-1.28)).min(30.0);
+    let mut number = 0;
+    DECIBELS.map(|(ratio, level, lobes)| {
+        let seconds = match number {
+            0 => fundamental,
+            GONG_OCTAVE => fundamental * 0.5,
+            _ => 3.6 * (hz * ratio / 1_000.0).powf(-0.72),
+        };
+        number += 1;
+        let strength = 10.0_f32.powf(level / 20.0);
+        (ratio, strength, relative_decay(seconds, hz), lobes)
+    })
+}
+
+/// How a gong's soft beater colours a partial at `hz` that the table holds as a full stroke of
+/// medium hardness makes it: `full` is that stroke's contact and `seconds` this one's. A felt
+/// ball's push is a bell curve, and so is its spectrum: next to nothing changes up to 2 kHz, and
+/// 4 kHz grows 12 dB more than the note from *mezzo forte* to *fortissimo*, as recorded. The
+/// nulls of [`contact_spectrum`] would at this length land on the fundamental of an ordinary
+/// soft note and take it out.
+fn gong_beater(hz: f32, seconds: f32, full: f32) -> f32 {
+    (0.016_5 * hz * hz * (full * full - seconds * seconds)).exp()
+}
+
 /// The decay that makes a partial of a bell tuned to `hz` ring for `seconds` when the decay
 /// control stands at its default, undoing the register law of [`Bells::set_rates`].
 fn relative_decay(seconds: f32, hz: f32) -> f32 {
@@ -158,14 +212,15 @@ impl Bell {
             1 => Self::Tubular,
             2 => Self::Hand,
             3 => Self::Bowl,
-            _ => Self::Crotale,
+            4 => Self::Crotale,
+            _ => Self::Gong,
         }
     }
 
     /// Whether it hangs or stands with nothing to damp it: a key coming up changes nothing, and
     /// a second stroke adds to what still rings.
     fn rings_on(self) -> bool {
-        self == Self::Crotale
+        matches!(self, Self::Crotale | Self::Gong)
     }
 
     fn partials(self) -> &'static [Partial] {
@@ -229,6 +284,8 @@ impl Bell {
                 (5.71, 2.2, 0.53, 5),
                 (7.99, 2.6, 0.32, 6),
             ],
+            // C4, the three that carry the note; [`gong`] has them all at every pitch.
+            Self::Gong => &[(1.0, 1.0, 1.3, 0), (1.6, 0.1, 0.8, 2), (2.0, 0.5, 0.65, 0)],
         }
     }
 
@@ -239,6 +296,10 @@ impl Bell {
             let modes = crotale(pitch);
             out[..modes.len()].copy_from_slice(&modes);
             return modes.len();
+        }
+        if self == Self::Gong {
+            *out = gong(pitch);
+            return out.len();
         }
         let reference = self.partials();
         out[..reference.len()].copy_from_slice(reference);
@@ -298,7 +359,7 @@ impl Bell {
                     (14.0, 0.13, 0.15),
                 ],
             ),
-            Self::Cast | Self::Crotale => return reference.len(),
+            Self::Cast | Self::Crotale | Self::Gong => return reference.len(),
         };
         debug_assert_eq!(reference.len(), endpoint.len());
         let t = mix.clamp(0.0, 1.0);
@@ -323,8 +384,8 @@ impl Bell {
             Self::Tubular => 8.0e-4,
             Self::Hand => 1.2e-3,
             Self::Bowl => 2.6e-3,
-            // Its pairs are a number of hertz apart, whatever the mode: see `start`.
-            Self::Crotale => 0.0,
+            // Their pairs are a number of hertz apart, whatever the mode: see `start`.
+            Self::Crotale | Self::Gong => 0.0,
         }
     }
 
@@ -336,6 +397,7 @@ impl Bell {
             Self::Hand => 0.000_18,
             Self::Bowl => 0.000_17,
             Self::Crotale => 0.000_24,
+            Self::Gong => 0.002_5,
         }
     }
 }
@@ -358,7 +420,7 @@ pub(super) fn descriptors() -> Vec<ParamDescriptor> {
         ParamDescriptor::percent(P_WARBLE, "warble", "Warble", 0.5),
         ParamDescriptor::new(P_RELEASE, "release", "Release", 0.01, 6.0, 1.8)
             .with_unit(ParamUnit::Seconds),
-        ParamDescriptor::new(P_BELL, "bell", "Bell", 0.0, 4.0, 0.0).with_choices(BELLS),
+        ParamDescriptor::new(P_BELL, "bell", "Bell", 0.0, 5.0, 0.0).with_choices(BELLS),
         ParamDescriptor::new(P_TECHNIQUE, "technique", "Technique", 0.0, 1.0, 0.0)
             .with_choices(TECHNIQUES),
     ]
@@ -577,14 +639,16 @@ impl Engine for Bells {
         let velocity_exponent = match bell {
             Bell::Cast => -0.60,
             Bell::Bowl => -0.48,
+            Bell::Gong => -0.6,
             _ => -0.2,
         };
         // The smallest crotales are lighter than any of the other bells.
         let lightest = if bell == Bell::Crotale { 0.04 } else { 0.2 };
+        let size = (REFERENCE_HZ / strike).clamp(lightest, 5.0).sqrt();
         let seconds = bell.contact()
             * 6.0_f32.powf(0.5 - hardness)
             * note.velocity.max(0.05).powf(velocity_exponent)
-            * (REFERENCE_HZ / strike).clamp(lightest, 5.0).sqrt();
+            * size;
         // Match the reference phrase level for each modal spectrum.
         let amplitude = match bell {
             Bell::Cast => note.velocity * 0.645,
@@ -592,6 +656,7 @@ impl Engine for Bells {
             Bell::Tubular => note.velocity * 0.425,
             Bell::Bowl => note.velocity * 0.268,
             Bell::Crotale => 10.0_f32.powf(-1.3 * (1.0 - note.velocity)) * 1.04,
+            Bell::Gong => note.velocity.powf(1.6) * 1.113,
         };
         let limit = rate * 0.45;
         let budget = if quality == Quality::Draft {
@@ -646,6 +711,13 @@ impl Engine for Bells {
                 0.014 - 0.005 * hardness,
             ),
             Bell::Crotale => (amplitude * 0.12, 5_000.0, 12_000.0, 0.003),
+            // The felt's own noise lives around 3 kHz, and opens with the stroke as the partials do.
+            Bell::Gong => (
+                amplitude * 0.05 * gong_beater(3_000.0, seconds, bell.contact() * size),
+                400.0,
+                2_000.0,
+                0.012,
+            ),
         };
         voice
             .impact
@@ -713,6 +785,17 @@ impl Engine for Bells {
                 voice.hz[0][number] = centre;
                 voice.hz[1][number] = centre + 18.0 * settings.warble * uneven;
             }
+            if bell == Bell::Gong && number == GONG_OCTAVE {
+                // On a low gong the first real mode near the octave beats against it: ombak.
+                let low = if strike < 200.0 {
+                    (130.8 / strike).min(1.0).powi(2)
+                } else {
+                    0.0
+                };
+                let apart = 4.0 * settings.warble * low;
+                voice.hz[0][number] = centre - 0.5 * apart;
+                voice.hz[1][number] = centre + 0.5 * apart;
+            }
             // A pair's two shapes are the same pattern turned by half a lobe, so where round
             // the rim the clapper lands shares the blow between them.
             // A low bowl rings mostly on one axis of its lowest pair.
@@ -720,6 +803,8 @@ impl Engine for Bells {
             // the player's ability to excite either axis by moving the hit.
             let offset = match (bell, number) {
                 (Bell::Bowl, 0) => -0.38 + 0.46 * ((pitch - 72.0) / 11.0).clamp(0.0, 1.0),
+                // A partial with no lobes has one shape, not two: both halves carry it.
+                (Bell::Gong, 0 | GONG_OCTAVE) => FRAC_PI_4,
                 (Bell::Bowl, 1) => 0.18 * ((83.0 - pitch) / 11.0).clamp(0.0, 1.0),
                 _ => 0.0,
             };
@@ -727,7 +812,16 @@ impl Engine for Bells {
             let around = TAU * contact * f32::from(lobes) + offset;
             let (sine, cosine) = around.sin_cos();
             let focus = 1.0 + rim_drive * ((ratio - 1.0) / 5.0).clamp(0.0, 1.0);
-            let struck = amplitude * strength * focus * contact_spectrum(centre, seconds);
+            let struck = if bell == Bell::Gong {
+                let forced = match number {
+                    0 => 1.0,
+                    GONG_OCTAVE => note.velocity.powf(1.6),
+                    _ => gong_beater(centre, seconds, bell.contact() * size),
+                };
+                amplitude * strength * forced
+            } else {
+                amplitude * strength * focus * contact_spectrum(centre, seconds)
+            };
             // Each shape is heard as strongly as it was struck: the two together are as loud
             // as the blow wherever round the rim it lands, and how deeply they beat is what
             // the place decides. Struck on one shape's node, a bell does not warble at all.
@@ -966,7 +1060,7 @@ mod tests {
     use super::super::{Model, Physical};
     use super::*;
     use crate::level_reference;
-    use crate::test_support::{Rig, count_allocations, goertzel, peak, peak_db};
+    use crate::test_support::{Rig, count_allocations, goertzel, peak, peak_db, rms};
 
     #[test]
     fn a_cast_bell_has_a_hum_an_octave_down_and_a_minor_third_above_its_note() {
@@ -1005,6 +1099,7 @@ mod tests {
             Bell::Hand,
             Bell::Bowl,
             Bell::Crotale,
+            Bell::Gong,
         ] {
             let table = bell.partials();
             assert!(table.len() <= PARTIALS);
@@ -1021,7 +1116,7 @@ mod tests {
     }
 
     /// Appended choices of the bell selector, which the shared tests of the models never reach.
-    const APPENDED: [f32; 1] = [4.0];
+    const APPENDED: [f32; 2] = [4.0, 5.0];
 
     fn note(pitch: u8, velocity: f32) -> NoteEvent {
         NoteEvent::note_on(0, pitch, velocity)
@@ -1136,7 +1231,7 @@ mod tests {
 
     #[test]
     fn a_second_stroke_adds_to_a_bell_that_rings_on() {
-        for (choice, key) in APPENDED.into_iter().zip([84]) {
+        for (choice, key) in APPENDED.into_iter().zip([84, 60]) {
             let hz = f64::from(hertz(f32::from(key)));
             let change = (0..10_u32)
                 .map(|phase| {
@@ -1157,7 +1252,7 @@ mod tests {
 
     #[test]
     fn appended_bells_play_the_phrase_at_the_built_in_loudness() {
-        for (choice, root) in APPENDED.into_iter().zip([84]) {
+        for (choice, root) in APPENDED.into_iter().zip([84, 60]) {
             let mut bell = Physical::new(Model::Bell);
             bell.set_param_by_key("bell", choice);
             let audio = level_reference::render(&mut bell, &level_reference::melody(root, 0.8));
@@ -1219,6 +1314,121 @@ mod tests {
                 stolen.reset();
             });
             assert_eq!(allocations, 0, "bell {choice}");
+        }
+    }
+
+    #[test]
+    fn a_gong_is_tuned_and_its_octave_is_exact_and_dies_twice_as_fast() {
+        for rate in [44_100.0, 48_000.0, 192_000.0] {
+            for key in [36, 48, 60, 72, 79] {
+                let mut gong = bell(5.0, rate, 256);
+                gong.set_param("warble", 0.0);
+                gong.set_param("release", 0.01);
+                let second = rate as usize;
+                let audio = gong.render(second * 2, &[note(key, 1.0), up(second as u32 / 2, key)]);
+                let hz = f64::from(hertz(f32::from(key)));
+                let first = line(&audio[..second], rate, hz * 0.99, hz * 1.01, hz * 2.0e-4);
+                assert!(cents(first, hz).abs() < 3.0, "key {key}: {first} for {hz}");
+                let late = line(&audio[second..], rate, hz * 0.99, hz * 1.01, hz * 2.0e-4);
+                assert!(
+                    (late / first - 1.0).abs() < 0.003,
+                    "key {key} glides to {late}"
+                );
+                let octave = line(&audio, rate, hz * 1.99, hz * 2.01, hz * 5.0e-4);
+                assert!((octave / hz - 2.0).abs() < 0.005, "key {key}: {octave}");
+                // Iowa's C4 and C5; the others follow the law drawn through them.
+                let t60 = |hz: f64| {
+                    let level =
+                        |from: usize| 20.0 * at(&audio[from..from + second / 2], rate, hz).log10();
+                    60.0 / (level(second / 4) - level(second * 5 / 4))
+                };
+                if key == 60 {
+                    let (first, octave) = (t60(hz), t60(2.0 * hz));
+                    assert!((7.4..13.6).contains(&first), "{first} s");
+                    assert!((3.7..6.9).contains(&octave), "{octave} s");
+                }
+                if key == 72 {
+                    assert!((3.0..5.6).contains(&t60(hz)), "{} s", t60(hz));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_gongs_octave_grows_twice_as_fast_as_its_note() {
+        let octave = |velocity| {
+            let mut gong = bell(5.0, 48_000.0, 256);
+            let audio = gong.render(12_000, &[note(60, velocity)]);
+            let hz = f64::from(hertz(60.0));
+            let level = |hz| 20.0 * at(&audio, 48_000.0, hz).log10();
+            (level(hz), level(2.0 * hz) - level(hz))
+        };
+        let ((loud, ff), (soft, mf)) = (octave(1.0), octave(0.55));
+        assert!((ff + 6.0).abs() < 1.5, "octave at {ff} dB");
+        assert!((mf + 14.5).abs() < 2.0, "octave at {mf} dB");
+        assert!((7.0..9.0).contains(&(loud - soft)), "{}", loud - soft);
+    }
+
+    #[test]
+    fn a_gong_speaks_at_once_and_a_harder_stroke_opens_its_top() {
+        let band = |velocity: f32, hz: f32| {
+            let mut gong = bell(5.0, 48_000.0, 256);
+            let mut audio = vec![0.0; 4_800];
+            audio.extend(gong.render(24_000, &[note(60, velocity)]));
+            // Three passes of an octave-wide band each way: nothing is delayed, and the skirts are
+            // steep enough to hear 4 kHz four octaves above a note ten times as strong.
+            for _ in 0..6 {
+                let mut filter = auris_dsp::Biquad::new(auris_dsp::BiquadCoefficients::bandpass(
+                    48_000.0, hz, 1.41,
+                ));
+                for x in &mut audio {
+                    *x = filter.process_sample(*x);
+                }
+                audio.reverse();
+            }
+            let window = ((4.0 / hz).max(0.01) * 48_000.0) as usize;
+            let levels: Vec<f32> = audio.windows(window).step_by(48).map(rms).collect();
+            let top = levels.iter().copied().fold(0.0, f32::max);
+            // The peak is where the level first comes within half a decibel of its top.
+            let peak = levels.iter().position(|x| *x > 0.944 * top).unwrap();
+            let middle = (peak * 48 + window / 2) as f32 / 48.0 - 100.0;
+            (20.0 * top.log10(), middle)
+        };
+        for hz in [500.0, 1_000.0, 2_000.0] {
+            let (_, milliseconds) = band(1.0, hz);
+            assert!(milliseconds < 15.0, "{hz} Hz peaks after {milliseconds} ms");
+        }
+        let growth = |hz| band(1.0, hz).0 - band(0.55, hz).0;
+        let opens = growth(4_000.0) - growth(1_000.0);
+        assert!((10.0..14.0).contains(&opens), "4 kHz grows {opens} dB more");
+    }
+
+    #[test]
+    fn a_low_gongs_octave_beats_and_a_high_ones_does_not() {
+        for (key, expected) in [(36, 1.5..3.5), (48, 1.5..3.5), (60, 0.0..0.3)] {
+            let mut gong = bell(5.0, 48_000.0, 256);
+            let audio = gong.render(192_000, &[note(key, 0.9)]);
+            let hz = 2.0 * f64::from(hertz(f32::from(key)));
+            let below = line(&audio, 48_000.0, hz - 3.0, hz, 0.1);
+            let above = line(&audio, 48_000.0, hz, hz + 3.0, 0.1);
+            let beat = above - below;
+            assert!(expected.contains(&beat), "key {key} beats at {beat} Hz");
+        }
+    }
+
+    #[test]
+    fn no_soft_stroke_loses_the_note_of_a_gong() {
+        // A half-sine contact this long has a null on the fundamental of C4 at velocity 0.25.
+        for key in [36, 48, 60, 72, 79] {
+            let mut last = 0.0;
+            for step in 1..=20 {
+                let mut gong = bell(5.0, 48_000.0, 256);
+                gong.set_param("hardness", 0.2);
+                let audio = gong.render(9_600, &[note(key, step as f32 / 20.0)]);
+                let level = at(&audio, 48_000.0, f64::from(hertz(f32::from(key))));
+                assert!(level > last, "key {key}, velocity {step}/20");
+                last = level;
+            }
         }
     }
 }
