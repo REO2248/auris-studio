@@ -77,6 +77,7 @@ pub mod arrangement_shape;
 mod drum_assignments;
 mod drum_map;
 mod drum_samples;
+pub use drum_assignments::kit_pads;
 pub use drum_map::{
     DrumKitAxes, DrumKitCharacter, DrumKitCluster, DrumKitMap, DrumKitPoint, DrumMapJob,
     DrumPreviewJob, DrumPreviewKind, DrumSearchQuery, DrumTargets,

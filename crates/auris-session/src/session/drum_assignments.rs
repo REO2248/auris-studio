@@ -1,10 +1,28 @@
 //! Manual musical assignments for drum tracks, independent of acoustic measurements.
 
+use std::sync::OnceLock;
+
 use auris_core::TrackId;
 use auris_core::project::{DrumLane, DrumMap, DrumRole};
 
 use super::Session;
 use crate::{DrumMapSoundFont, DrumMapSource, Edit, SessionError};
+
+/// The pads of the modelled percussion kit `id`, each with its key, its name and the roles it
+/// plays, in the order they are shown. Empty for a drum set, whose pads a frontend knows by
+/// their General MIDI keys, and for anything that is not a kit.
+pub fn kit_pads(id: &str) -> &'static [DrumLane] {
+    static PADS: OnceLock<Vec<(&'static str, Vec<DrumLane>)>> = OnceLock::new();
+    PADS.get_or_init(|| {
+        auris_synth::Model::ALL
+            .into_iter()
+            .filter_map(|model| Some((model.id(), model.drum_map()?.lanes)))
+            .collect()
+    })
+    .iter()
+    .find(|(kit, _)| *kit == id)
+    .map_or(&[], |(_, lanes)| lanes)
+}
 
 impl Session {
     /// The current musical assignments of a drum track, or `None` for another track kind.

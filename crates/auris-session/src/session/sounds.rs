@@ -446,11 +446,10 @@ mod tests {
             let clip = session
                 .add_midi_clip(track, "Note", Ticks::ZERO, Ticks::from_beats(2.0))
                 .unwrap();
-            let pitch = if family.instrument_id == auris_synth::DrumKit::ID {
-                36
-            } else {
-                60
-            };
+            let kit = auris_synth::authored_drum_map(&family.instrument_id);
+            let pitch = kit
+                .as_ref()
+                .map_or(60, |map| map.voices[&auris_core::DrumRole::Kick]);
             session
                 .add_note(clip, Note::new(pitch, Ticks::ZERO, Ticks::QUARTER))
                 .unwrap();
@@ -499,7 +498,7 @@ mod tests {
                     serde_json::from_slice(&serde_json::to_vec(&saved).unwrap()).unwrap();
                 assert_eq!(restored, *sound);
                 assert!(session.sound_is_applied(track, &restored));
-                if family.instrument_id == auris_synth::DrumKit::ID {
+                if kit.is_some() {
                     assert!(auris_core::DrumMap::load(&saved.state).is_some());
                 }
             }

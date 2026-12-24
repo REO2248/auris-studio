@@ -220,6 +220,7 @@ pub use delivery::{
     section_files,
 };
 pub use session::cue::{CueKind, CueReport, CueRequest};
+pub use session::kit_pads;
 pub use session::sfx_design::{SfxDesign, sfx_categories};
 pub use session::{
     AudioTimbreQuery, MAX_QUERY_SECONDS, PatchOrigin, TimbreCluster, TimbreMap, TimbreMapControl,
@@ -406,7 +407,7 @@ pub mod prelude {
     // range it is drawing against, and may not reach past this crate to find out.
     pub use auris_core::plugin::{CC_MODULATION, CONTROLLER_MAX};
     pub use auris_core::project::{
-        BEND_LIMIT, CONTROLLER_LIMIT, CURVE_STEP, ClipCurve, CurvePoint, MixerGraphView,
+        BEND_LIMIT, CONTROLLER_LIMIT, CURVE_STEP, ClipCurve, CurvePoint, DrumLane, MixerGraphView,
         MixerNodePosition, curve_at,
     };
 

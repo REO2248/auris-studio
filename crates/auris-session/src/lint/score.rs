@@ -141,7 +141,7 @@ pub fn lint_score_with_ranges(
         diagnostics.extend(limit(unfrettable_chords(project)));
         diagnostics.extend(limit(position_jumps(project)));
     }
-    diagnostics.extend(limit(impossible_drum_hits(project)));
+    diagnostics.extend(limit(impossible_drum_hits(project, is_percussion_section)));
     diagnostics.extend(limit(breathless_phrases(project)));
     diagnostics.extend(singer_rules(project));
     diagnostics.extend(limit(long_lyric_lines(project)));
@@ -692,14 +692,23 @@ fn clip_rules(project: &Project, ranges: &BTreeMap<TrackId, (u8, u8)>) -> Vec<Di
     all
 }
 
+/// Whether `id` is a kit several players stand at, whose keys are not a drum set's.
+fn is_percussion_section(id: &str) -> bool {
+    auris_synth::Model::from_id(id).is_some_and(auris_synth::Model::is_kit)
+}
+
 /// Drum attacks no drummer can play: more hand-played pieces at one moment than two hands, or
-/// an open and a closed hi-hat together. Read per drum track on the timeline, loops included.
-fn impossible_drum_hits(project: &Project) -> Vec<Diagnostic> {
+/// an open and a closed hi-hat together. Read per drum track on the timeline, loops included,
+/// except where `is_section` says the instrument is not one drummer's.
+fn impossible_drum_hits(project: &Project, is_section: fn(&str) -> bool) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     for track in project.tracks.iter().filter(|t| !t.mixer.mute) {
         let TrackKind::Drum(instrument) = &track.kind else {
             continue;
         };
+        if is_section(&instrument.instrument_id) {
+            continue;
+        }
         let mut moments: BTreeMap<Ticks, Vec<u8>> = BTreeMap::new();
         for clip in instrument.clips.iter().filter(|clip| !clip.muted) {
             for (offset, span) in loop_passes(clip.length, clip.loop_end) {
@@ -1761,6 +1770,9 @@ mod tests {
         assert_eq!(hits[0].start, Ticks(960));
         assert_eq!(hits[0].value, Some(3.0));
         assert_eq!(hits[1].value, Some(0.0));
+        // A section's players have as many hands as the part needs.
+        assert!(impossible_drum_hits(&project, |id| id == "auris.sampler").is_empty());
+        assert!(!is_percussion_section(auris_synth::DrumKit::ID));
     }
 
     #[test]
