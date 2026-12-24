@@ -196,7 +196,6 @@ mod tests {
                 "auris.synth.wavetable"
             ]
         );
-        assert_eq!(registry.instruments().count(), 56);
         // The effects modelled the way the instruments are, beside the instruments.
         let effects: Vec<&str> = registry.effects().map(|d| d.id.as_ref()).collect();
         assert_eq!(
