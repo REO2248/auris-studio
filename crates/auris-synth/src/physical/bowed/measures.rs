@@ -2,11 +2,13 @@
 //! instruments and the large sections.
 
 use auris_core::plugin::pitch_to_hz;
-use auris_core::{NoteEvent, Parameterized};
+use auris_core::{NoteEvent, Parameterized, PrepareContext};
 
 use super::super::{Model, Physical};
 use super::*;
 use crate::test_support::{Rig, goertzel};
+
+mod electrics;
 
 const RATE: usize = 48_000;
 
@@ -67,6 +69,98 @@ fn largest_step(samples: &[f32], key: u8) -> f64 {
         .windows(2)
         .map(|pair| (pair[1] - pair[0]).abs())
         .fold(0.0, f64::max)
+}
+
+fn median(mut values: Vec<f64>) -> f64 {
+    values.sort_by(f64::total_cmp);
+    (values[(values.len() - 1) / 2] + values[values.len() / 2]) / 2.0
+}
+
+/// How far, in cents, the partial of `samples` nearest `hz` is from it: how fast its phase
+/// slips. Good to within a quarter of a tone low down and better above.
+fn cents_from(samples: &[f32], rate: f64, hz: f64) -> f64 {
+    let half = samples.len() / 2;
+    let phase = |start: usize| {
+        let (mut re, mut im) = (0.0, 0.0);
+        for (n, sample) in samples[start..start + half].iter().enumerate() {
+            let window = 0.5 - 0.5 * (std::f64::consts::TAU * n as f64 / half as f64).cos();
+            let (sin, cos) = (std::f64::consts::TAU * hz * (start + n) as f64 / rate).sin_cos();
+            re += f64::from(*sample) * window * cos;
+            im -= f64::from(*sample) * window * sin;
+        }
+        im.atan2(re)
+    };
+    let apart = (0.1 * rate) as usize;
+    let slipped = phase(apart) - phase(0);
+    let turns = slipped / std::f64::consts::TAU;
+    let off = (turns - turns.round()) / (apart as f64 / rate);
+    1_200.0 * (1.0 + off / hz).log2()
+}
+
+/// The mean power spectrum of `samples` at 48 kHz, in bins of [`BIN`] hertz.
+struct Spectrum(Vec<f64>);
+
+const WINDOW: usize = 32_768;
+const BIN: f64 = RATE as f64 / WINDOW as f64;
+
+impl Spectrum {
+    fn of(samples: &[f32]) -> Self {
+        let mut analyser = auris_dsp::SpectrumAnalyzer::new(WINDOW);
+        let width = samples.len().min(WINDOW);
+        let window: Vec<f32> = (0..width)
+            .map(|n| 0.5 - 0.5 * (std::f32::consts::TAU * n as f32 / width as f32).cos())
+            .collect();
+        let mut sum = vec![0.0; analyser.bin_count()];
+        let mut one = sum.clone();
+        for part in samples.windows(width).step_by(width / 4) {
+            assert!(analyser.mean_square_bins(part, &window, &mut one));
+            for (sum, one) in sum.iter_mut().zip(&one) {
+                *sum += one;
+            }
+        }
+        Self(sum)
+    }
+
+    /// The power from `low` to `high` hertz.
+    fn band(&self, low: f64, high: f64) -> f64 {
+        let bin = |hz: f64| ((hz / BIN).ceil() as usize).min(self.0.len());
+        self.0[bin(low)..bin(high)].iter().sum()
+    }
+
+    fn harmonic(&self, hz: f64, n: usize) -> f64 {
+        let (at, half) = (hz * n as f64, (0.03 * n as f64).min(0.4) * hz);
+        self.band(at - half.max(3.0), at + half.max(3.0))
+    }
+
+    /// The centre of the power of a note at `hz`, up to 16 kHz.
+    fn centroid(&self, hz: f64) -> f64 {
+        let (mut power, mut moment) = (0.0, 0.0);
+        for (bin, value) in self.0.iter().enumerate() {
+            let at = bin as f64 * BIN;
+            if (0.7 * hz..16_000.0).contains(&at) {
+                power += value;
+                moment += value * at;
+            }
+        }
+        moment / power
+    }
+
+    /// The noise between the partials of a note at `hz` from `low` to `high`, in decibels under
+    /// the whole: what lies halfway between them, taken to go on under them.
+    fn noise(&self, hz: f64, low: f64, high: f64) -> f64 {
+        let (mut sum, mut gaps, mut all) = (0.0, 0.0, 0.0);
+        for (bin, value) in self.0.iter().enumerate() {
+            let at = bin as f64 * BIN;
+            if at > low.max(hz) && at < high {
+                all += 1.0;
+                if ((at / hz).fract() - 0.5).abs() < 0.12 {
+                    sum += value;
+                    gaps += 1.0;
+                }
+            }
+        }
+        db(sum / gaps * all / self.band(0.7 * hz, 16_000.0))
+    }
 }
 
 // --- Mutes --------------------------------------------------------------------------------
