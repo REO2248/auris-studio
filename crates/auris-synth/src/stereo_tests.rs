@@ -39,6 +39,7 @@ fn range(model: Model) -> (u8, u8) {
         Model::Harp => (36, 91),
         Model::Timpani => (40, 55),
         Model::Taiko => (36, 72),
+        Model::ConcertPercussion => (88, 95),
         Model::Harpsichord => (36, 86),
         Model::Koto => (50, 84),
         Model::Sitar => (50, 84),

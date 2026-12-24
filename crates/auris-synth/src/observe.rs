@@ -215,7 +215,8 @@ mod tests {
                 | Model::Bell
                 | Model::Handpan
                 | Model::Timpani
-                | Model::Taiko => {
+                | Model::Taiko
+                | Model::ConcertPercussion => {
                     assert!(
                         low == 0.0 && (0.05..1.5).contains(&high),
                         "{model:?}: {low}..{high}"

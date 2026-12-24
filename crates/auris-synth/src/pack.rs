@@ -146,6 +146,7 @@ mod tests {
                 "auris.physical.brass",
                 "auris.physical.choir",
                 "auris.physical.clarinet",
+                "auris.physical.concert_percussion",
                 "auris.physical.electric_guitar",
                 "auris.physical.electric_piano",
                 "auris.physical.erhu",
@@ -237,6 +238,7 @@ mod tests {
         assert_eq!(
             drums,
             vec![
+                "auris.physical.concert_percussion",
                 "auris.synth.botanical_kit",
                 "auris.synth.drumkit",
                 "auris.synth.edm_kit",
