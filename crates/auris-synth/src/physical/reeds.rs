@@ -1473,7 +1473,12 @@ impl Engine for Reeds {
 
 #[cfg(test)]
 mod tests {
+    use auris_core::plugin::pitch_to_hz;
+    use auris_core::{AudioBuffer, NoteEvent, Parameterized, ProcessContext};
+
+    use super::super::{Model, Physical};
     use super::*;
+    use crate::test_support::{Rig, count_allocations, goertzel, peak, peak_db, rms};
 
     #[test]
     fn a_reed_lets_more_air_in_as_the_bore_pushes_back_until_it_shuts() {
@@ -1501,6 +1506,592 @@ mod tests {
                         (flow - law).abs() < 2.0e-3,
                         "embouchure {embouchure} unloaded {unloaded} guess {guess}: {flow} against {law}"
                     );
+                }
+            }
+        }
+    }
+
+    /// The reeds after the bassoon: choice, lowest and highest note.
+    const LATER: [(f32, u8, u8); 3] = [(4.0, 34, 82), (5.0, 21, 61), (6.0, 55, 96)];
+
+    fn reed(choice: f32, rate: f64, block: usize) -> Rig {
+        let mut instrument = Physical::new(Model::Clarinet);
+        for (key, value) in [("instrument", choice), ("vibrato", 0.0), ("key_noise", 0.0)] {
+            assert!(instrument.set_param_by_key(key, value), "{key}");
+        }
+        Rig::new(Box::new(instrument), rate, block, 2)
+    }
+
+    /// The second half of a note of a second and six tenths.
+    fn held(choice: f32, rate: f64, pitch: u8, velocity: f32) -> Vec<f32> {
+        let frames = (1.6 * rate) as usize;
+        reed(choice, rate, 256).render(frames, &[NoteEvent::note_on(0, pitch, velocity)])
+            [frames / 2..]
+            .to_vec()
+    }
+
+    fn hz(pitch: u8) -> f64 {
+        f64::from(pitch_to_hz(f32::from(pitch)))
+    }
+
+    fn off(frame: usize, key: u8) -> NoteEvent {
+        NoteEvent::NoteOff {
+            frame: frame as u32,
+            key,
+        }
+    }
+
+    fn windowed(samples: &[f32]) -> Vec<f32> {
+        let last = (samples.len() - 1) as f64;
+        samples
+            .iter()
+            .enumerate()
+            .map(|(n, x)| x * (1.0 - (std::f64::consts::TAU * n as f64 / last).cos()) as f32)
+            .collect()
+    }
+
+    /// How far apart two spectra are in the harmonics within twelve decibels of the strongest.
+    fn apart(one: &[f64], other: &[f64]) -> f64 {
+        one.iter()
+            .zip(other)
+            .filter(|(one, _)| **one > -12.0)
+            .map(|(one, other)| (one - other).abs())
+            .fold(0.0, f64::max)
+    }
+
+    /// The first `count` harmonics in decibels under the strongest, and how many cents that one
+    /// is off. A contrabassoon's own fundamental is too weak to be read among its neighbours.
+    fn harmonics(samples: &[f32], rate: f64, pitch: u8, count: usize) -> (Vec<f64>, f64) {
+        let shaped = windowed(samples);
+        let at = |f: f64| goertzel(&shaped, rate, f);
+        let top = (1..=count.min(16))
+            .map(|n| hz(pitch) * n as f64)
+            .max_by(|a, b| at(*a).total_cmp(&at(*b)))
+            .unwrap();
+        let cents = (-60..=60)
+            .map(|step| f64::from(step) * 0.25)
+            .max_by(|a, b| at(top * (a / 1200.0).exp2()).total_cmp(&at(top * (b / 1200.0).exp2())))
+            .unwrap();
+        // Three cents are ten hertz at the hundredth harmonic: read them where they are.
+        let tuned = hz(pitch) * (cents / 1200.0).exp2();
+        let levels: Vec<f64> = (1..=count).map(|n| at(tuned * n as f64)).collect();
+        let strongest = levels.iter().copied().fold(0.0, f64::max);
+        let under = |level: &f64| 20.0 * (level / strongest).max(1.0e-6).log10();
+        (levels.iter().map(under).collect(), cents)
+    }
+
+    fn centroid(levels: &[f64], pitch: u8) -> f64 {
+        let power = |db: &f64| 10.0_f64.powf(db / 10.0);
+        let weighted = levels
+            .iter()
+            .enumerate()
+            .map(|(n, db)| power(db) * (n + 1) as f64);
+        hz(pitch) * weighted.sum::<f64>() / levels.iter().map(power).sum::<f64>()
+    }
+
+    #[test]
+    fn the_later_reeds_speak_in_tune_from_a_whisper_to_full_breath_at_every_rate() {
+        for (choice, low, high) in LATER {
+            for pitch in (low..=high).step_by(6).chain([high]) {
+                for velocity in [0.05, 0.3, 0.65, 1.0] {
+                    let audio = held(choice, 48_000.0, pitch, velocity);
+                    let (_, cents) = harmonics(&audio, 48_000.0, pitch, 10);
+                    assert!(
+                        peak_db(&audio) > -50.0,
+                        "{choice} {pitch} at {velocity} is silent"
+                    );
+                    assert!(
+                        cents.abs() < 5.0,
+                        "{choice} {pitch} at {velocity}: {cents} cents"
+                    );
+                }
+            }
+            for rate in [44_100.0, 88_200.0, 96_000.0, 192_000.0] {
+                // The very lowest contrabassoon takes two seconds to come into tune at 192 kHz.
+                let low = if choice == 5.0 { low + 1 } else { low };
+                for pitch in [low, high] {
+                    let (_, cents) = harmonics(&held(choice, rate, pitch, 0.65), rate, pitch, 10);
+                    assert!(
+                        cents.abs() < 5.0,
+                        "{choice} {pitch} at {rate} Hz: {cents} cents"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_contrabassoon_keeps_one_band_near_three_hundred_hertz_over_a_quiet_fundamental() {
+        // Berlin orchestral set: at pianissimo the strongest harmonic lies at 200 to 420 Hz on nine
+        // notes of ten, and the fundamental of the bottom octave 9 to 16 dB under it, give or take 1.
+        for pitch in [22, 26, 30, 33, 38, 43] {
+            for velocity in [0.3, 1.0] {
+                let (levels, _) =
+                    harmonics(&held(5.0, 48_000.0, pitch, velocity), 48_000.0, pitch, 16);
+                let strongest = levels.iter().position(|level| *level == 0.0).unwrap() + 1;
+                let band = hz(pitch) * strongest as f64;
+                assert!(
+                    (200.0..420.0).contains(&band),
+                    "{pitch} at {velocity}: {band} Hz"
+                );
+                if pitch < 34 {
+                    assert!(
+                        (-17.0..-8.0).contains(&levels[0]),
+                        "{pitch}: {} dB",
+                        levels[0]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_loud_contrabassoon_keeps_its_shoulder_over_the_band() {
+        // Berlin orchestral set, fortissimo: the harmonic nearest 555 Hz is 0 to 15 dB under the
+        // strongest from E1 up, 6 in the middle. A missing tip of that length would take it away.
+        for pitch in [28, 31, 33, 36, 38, 40] {
+            let (levels, _) = harmonics(&held(5.0, 48_000.0, pitch, 1.0), 48_000.0, pitch, 16);
+            let shoulder = levels[(555.0 / hz(pitch)).round() as usize - 1];
+            assert!(shoulder > -12.0, "{pitch}: {shoulder} dB");
+        }
+        // The strongest at 1.7 to 2.4 kHz in C1 to B1: 25 to 33 dB down, and 4 more allowed. Not Bb0:
+        // at 48 kHz its period is a whole number of samples, and one start in five is 10 dB duller.
+        for pitch in [24, 26, 30, 34] {
+            let count = (2_400.0 / hz(pitch)) as usize;
+            let (levels, _) = harmonics(&held(5.0, 48_000.0, pitch, 1.0), 48_000.0, pitch, count);
+            let from = (1_700.0 / hz(pitch)).ceil() as usize - 1;
+            let top = levels[from..].iter().copied().fold(-120.0, f64::max);
+            assert!((-37.0..-21.0).contains(&top), "{pitch}: {top} dB");
+        }
+    }
+
+    #[test]
+    fn a_bass_clarinet_is_hollow_and_opens_two_to_four_times_as_bright_when_it_is_blown() {
+        // Iowa MIS: the octave 20 dB down or more at pianissimo and 30 at fortissimo, and a centroid
+        // of 170 to 280 Hz and 450 to 870 Hz. The octave at fortissimo is given 2 dB, and 10 from A2
+        // up, where the model is known to miss.
+        for (pitch, octave) in [
+            (37, -28.0),
+            (40, -28.0),
+            (44, -28.0),
+            (46, -20.0),
+            (52, -20.0),
+        ] {
+            let count = (10_000.0 / hz(pitch)) as usize;
+            let read = |velocity| {
+                let (levels, _) = harmonics(
+                    &held(4.0, 48_000.0, pitch, velocity),
+                    48_000.0,
+                    pitch,
+                    count,
+                );
+                (levels[1], centroid(&levels, pitch))
+            };
+            let ((soft_octave, soft), (loud_octave, loud)) = (read(0.3), read(1.0));
+            assert!(
+                soft_octave < -20.0 && loud_octave < octave,
+                "{pitch}: {soft_octave} {loud_octave}"
+            );
+            assert!((140.0..290.0).contains(&soft), "{pitch}: {soft} Hz");
+            assert!((450.0..870.0).contains(&loud), "{pitch}: {loud} Hz");
+        }
+    }
+
+    #[test]
+    fn an_e_flat_clarinet_keeps_a_hollow_low_register_of_its_own() {
+        // Iowa MIS, G3 to F#4: odd harmonics 21 to 32 dB over the even, give or take 6, and the
+        // third 13 dB down at pianissimo and level with the first at fortissimo.
+        for pitch in [57, 61, 65] {
+            for (velocity, third) in [(0.3, -17.0..-7.0), (1.0, -6.0..0.1)] {
+                let (levels, _) =
+                    harmonics(&held(6.0, 48_000.0, pitch, velocity), 48_000.0, pitch, 10);
+                let power = |from: usize| -> f64 {
+                    levels
+                        .iter()
+                        .skip(from)
+                        .step_by(2)
+                        .map(|db| 10.0_f64.powf(db / 10.0))
+                        .sum()
+                };
+                let hollow = 10.0 * (power(0) / power(1)).log10();
+                assert!(
+                    (15.0..38.0).contains(&hollow),
+                    "{pitch} at {velocity}: {hollow} dB"
+                );
+                assert!(
+                    third.contains(&levels[2]),
+                    "{pitch} at {velocity}: {} dB",
+                    levels[2]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_contrabassoon_speaks_at_once_and_a_low_reed_rings_on_after_the_tongue() {
+        let frame = |ms: usize| ms * 48;
+        let audio =
+            reed(5.0, 48_000.0, 256).render(frame(1_000), &[NoteEvent::note_on(0, 22, 1.0)]);
+        let early = rms(&audio[frame(70)..frame(140)]);
+        let settled = rms(&audio[frame(600)..frame(900)]);
+        assert!(early > 0.7 * settled, "{early} of {settled}");
+        // Milliseconds from 6 to 26 dB under a note let go: 107 to 137 on a low bass clarinet, 20 to
+        // 35 at its top, 60 to 80 on a low E-flat clarinet and 16 to 18 at its top (Iowa MIS), 53 to
+        // 125 on a contrabassoon (Berlin).
+        for (choice, pitch, range) in [
+            (4.0, 40, 80..150),
+            (4.0, 80, 20..50),
+            (5.0, 26, 45..110),
+            (6.0, 57, 45..95),
+            (6.0, 94, 10..30),
+        ] {
+            let stop = frame(1_000);
+            let audio = reed(choice, 48_000.0, 256).render(
+                frame(1_800),
+                &[NoteEvent::note_on(0, pitch, 0.65), off(stop, pitch)],
+            );
+            let window = (1.5 * 48_000.0 / hz(pitch)) as usize;
+            let before = rms(&audio[stop - 4 * window..stop]);
+            let under = |db: f32| {
+                (stop..audio.len() - window)
+                    .step_by(48)
+                    .find(|at| rms(&audio[*at..at + window]) < before * 10.0_f32.powf(-db / 20.0))
+                    .unwrap()
+            };
+            let ms = (under(26.0) - under(6.0)) / 48;
+            assert!(range.contains(&ms), "{choice} {pitch}: {ms} ms");
+        }
+    }
+
+    #[test]
+    fn a_stopped_low_reed_makes_room_for_the_next_note() {
+        // The next note is far enough up to leave the old one's fundamental alone.
+        for (choice, pitch, next) in [(4.0, 40, 80), (5.0, 29, 61), (6.0, 57, 90)] {
+            let ring = |followed: bool| {
+                let mut events = vec![NoteEvent::note_on(0, pitch, 0.8), off(48_000, pitch)];
+                if followed {
+                    events.push(NoteEvent::note_on(48_000, next, 0.8));
+                }
+                let audio = reed(choice, 48_000.0, 256).render(56_000, &events);
+                goertzel(&windowed(&audio[49_920..52_800]), 48_000.0, hz(pitch))
+            };
+            let (alone, followed) = (ring(false), ring(true));
+            assert!(followed < 0.5 * alone, "{choice}: {alone} {followed}");
+        }
+    }
+
+    #[test]
+    fn a_low_reed_struck_on_a_voice_still_sounding_plays_its_own_note() {
+        for (choice, pitch) in [(4.0, 48), (5.0, 24), (5.0, 31)] {
+            let alone =
+                reed(choice, 48_000.0, 256).render(96_000, &[NoteEvent::note_on(0, pitch, 0.7)]);
+            // Twelve held keys, a thirteenth, and then the twelve let go.
+            let chord = (pitch + 8)..(pitch + 20);
+            let events: Vec<_> = chord
+                .clone()
+                .map(|key| NoteEvent::note_on(0, key, 0.7))
+                .chain([NoteEvent::note_on(24_000, pitch, 0.7)])
+                .chain(chord.map(|key| off(26_000, key)))
+                .collect();
+            let mut rig = reed(choice, 48_000.0, 256);
+            rig.set_param("legato", 0.0);
+            let stolen = rig.render(120_000, &events);
+            let read = |samples| harmonics(samples, 48_000.0, pitch, 16).0;
+            let far = apart(&read(&alone[48_000..]), &read(&stolen[72_000..]));
+            assert!(far < 4.0, "{choice} {pitch}: {far} dB");
+        }
+    }
+
+    #[test]
+    fn a_contrabassoon_has_breath_for_a_long_loud_note() {
+        // It takes no more air than four litres in ten seconds: a bassoon's loudest measured flow is
+        // 0.42 litres a second (Grothe).
+        let mut rig = reed(5.0, 48_000.0, 256);
+        rig.set_param("breathing", 1.0);
+        let audio = rig.render(12 * 48_000, &[NoteEvent::note_on(0, 22, 1.0)]);
+        let settled = rms(&audio[48_000..96_000]);
+        for (at, part) in audio[96_000..].chunks(9_600).enumerate() {
+            assert!(rms(part) > 0.5 * settled, "{at}: {} {settled}", rms(part));
+        }
+    }
+
+    #[test]
+    fn the_keys_of_the_low_reeds_land_lower_than_a_clarinets() {
+        let thud = |choice: f32| {
+            let play = |noise: f32| {
+                let mut rig = reed(choice, 48_000.0, 256);
+                rig.set_param("key_noise", noise);
+                let events = [
+                    NoteEvent::note_on(0, 55, 0.5),
+                    NoteEvent::note_on(9_600, 58, 0.5),
+                ];
+                rig.render(19_200, &events)
+            };
+            let keys: Vec<f32> = play(1.0)
+                .iter()
+                .zip(play(0.0))
+                .map(|(with, without)| with - without)
+                .collect();
+            goertzel(&keys, 48_000.0, 1_500.0) / goertzel(&keys, 48_000.0, 2_400.0)
+        };
+        let clarinet = thud(0.0);
+        for low in [4.0, 5.0] {
+            assert!(
+                thud(low) > 2.0 * clarinet,
+                "{low}: {} {clarinet}",
+                thud(low)
+            );
+        }
+    }
+
+    #[test]
+    fn a_contrabassoon_slurred_far_down_is_there_in_time() {
+        // Drawn out no faster than the wave runs through it, the bore would take a tenth of a second
+        // to be an octave longer.
+        for pitch in [22, 24, 29] {
+            let read = |samples: &[f32], began: usize| {
+                harmonics(&samples[began + 3_360..began + 12_960], 48_000.0, pitch, 12).0
+            };
+            let tongued =
+                reed(5.0, 48_000.0, 256).render(24_000, &[NoteEvent::note_on(0, pitch, 0.7)]);
+            let events = [
+                NoteEvent::note_on(0, pitch + 17, 0.7),
+                NoteEvent::note_on(24_000, pitch, 0.7),
+                off(24_480, pitch + 17),
+            ];
+            let slurred = reed(5.0, 48_000.0, 256).render(48_000, &events);
+            let far = apart(&read(&tongued, 0), &read(&slurred, 24_000));
+            assert!(far < 4.0, "{pitch}: {far} dB");
+        }
+    }
+
+    #[test]
+    fn a_low_contrabassoon_is_tongued_without_a_thump_and_attack_fades_it_in() {
+        for rate in [44_100.0, 192_000.0] {
+            let frame = |ms: usize| ms * rate as usize / 1_000;
+            for pitch in [21, 24, 27, 30, 34] {
+                let start = |attack: f32| {
+                    let mut rig = reed(5.0, rate, 256);
+                    rig.set_param("attack", attack);
+                    let audio = rig.render(frame(1_600), &[NoteEvent::note_on(0, pitch, 1.0)]);
+                    let settled = &audio[frame(1_200)..];
+                    let over = peak(&audio[..frame(60)]) / peak(settled);
+                    (over, rms(&audio[..frame(100)]) / rms(settled))
+                };
+                let ((over, quick), (_, slow)) = (start(0.02), start(0.3));
+                assert!(
+                    over < 1.26,
+                    "{pitch} at {rate}: {over} times the settled peak"
+                );
+                assert!(
+                    quick > 0.5 && slow < 0.35,
+                    "{pitch} at {rate}: {quick} {slow}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_contrabassoon_settles_on_one_motion_however_the_note_is_reached() {
+        for pitch in [22, 24, 26, 31] {
+            // The lowest four go on settling for seconds: read each as long after it began.
+            let read = |samples: &[f32], began: usize| {
+                let from = began + 40_000;
+                harmonics(&samples[from..from + 48_000], 48_000.0, pitch, 16).0
+            };
+            let tongued = read(
+                &reed(5.0, 48_000.0, 256).render(108_000, &[NoteEvent::note_on(0, pitch, 0.7)]),
+                0,
+            );
+            // Down by two, five and twelve semitones, at three moments of the old note's period.
+            for (from, phase) in [2, 5, 12]
+                .into_iter()
+                .flat_map(|down| (0..3).map(move |phase| (pitch + down, phase)))
+            {
+                let at = 19_200 + (f64::from(phase) * 16_000.0 / hz(from)) as usize;
+                let events = [
+                    NoteEvent::note_on(0, from, 0.7),
+                    NoteEvent::note_on(at as u32, pitch, 0.7),
+                    off(at + 500, from),
+                ];
+                let slurred = read(&reed(5.0, 48_000.0, 256).render(110_000, &events), at);
+                let far = apart(&tongued, &slurred);
+                assert!(far < 4.0, "{from} to {pitch}, {phase}: {far} dB");
+            }
+            // The breath gone and back again under a held key.
+            let breath = |frame: u32, value: f32| NoteEvent::Controller {
+                frame,
+                number: 2,
+                value,
+            };
+            let events = [
+                NoteEvent::note_on(0, pitch, 0.7),
+                breath(19_200, 0.0),
+                breath(28_800, 1.0),
+            ];
+            let again = read(&reed(5.0, 48_000.0, 256).render(120_000, &events), 28_800);
+            let far = apart(&tongued, &again);
+            assert!(far < 4.0, "{pitch} after a breath: {far} dB");
+            // A wind controller: the key first, then the breath in a twentieth and a tenth of a second.
+            for ramp in [2_400, 4_800] {
+                let step = |step: usize| breath((step * ramp / 20) as u32, 0.04 * step as f32);
+                let events: Vec<_> = [step(0), NoteEvent::note_on(1, pitch, 0.9)]
+                    .into_iter()
+                    .chain((1..=20).map(step))
+                    .collect();
+                let blown = reed(5.0, 48_000.0, 256).render(108_000, &events);
+                let far = apart(&tongued, &read(&blown, 0));
+                assert!(far < 4.0, "{pitch} over {ramp}: {far} dB");
+                let (early, settled) = (rms(&blown[7_200..9_600]), rms(&blown[72_000..]));
+                assert!(
+                    early > 0.7 * settled,
+                    "{pitch} over {ramp}: {early} {settled}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_slur_to_another_breath_does_not_burst() {
+        // The new note may come at any moment of the old one's period.
+        for (choice, pitches, limit) in [
+            (4.0, [36, 60, 76], 1.26),
+            (5.0, [24, 34, 43], 1.45),
+            (6.0, [57, 69, 91], 1.15),
+        ] {
+            for rate in [44_100.0, 192_000.0] {
+                for (pitch, phase, (from, to)) in pitches
+                    .iter()
+                    .flat_map(|pitch| (0..12).map(move |phase| (*pitch, phase)))
+                    .flat_map(|(pitch, phase)| {
+                        [(1.0, 0.3), (0.3, 1.0)].map(|breaths| (pitch, phase, breaths))
+                    })
+                {
+                    let frame = |seconds: f64| (seconds * rate) as usize;
+                    let at = frame(0.5 + f64::from(phase) / 12.0 / hz(pitch));
+                    let audio = reed(choice, rate, 256).render(
+                        at + frame(0.6),
+                        &[
+                            NoteEvent::note_on(0, pitch, from),
+                            NoteEvent::note_on(at as u32, pitch + 2, to),
+                            off(at + 480, pitch),
+                        ],
+                    );
+                    let settled =
+                        peak(&audio[at - frame(0.15)..at]).max(peak(&audio[at + frame(0.45)..]));
+                    let burst = peak(&audio[at..at + frame(0.3)]) / settled;
+                    assert!(
+                        burst < limit,
+                        "{choice} {pitch} at {rate}, {phase}: {burst}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_high_bass_clarinet_sounds_its_octave_and_a_low_reed_its_breath() {
+        // Iowa MIS: 20 dB under the fundamental up to E5, level with it from F5 up, where the
+        // fingering changes.
+        for (pitch, range) in [(72, -40.0..-12.0), (79, -9.0..5.0)] {
+            let audio = held(4.0, 48_000.0, pitch, 0.65);
+            let (levels, _) = harmonics(&audio, 48_000.0, pitch, 4);
+            let octave = levels[1] - levels[0];
+            assert!(range.contains(&octave), "{pitch}: {octave} dB");
+        }
+        // Air between the harmonics from 100 Hz to 1 kHz over the strongest of them, in half a
+        // second: a guard on what was fitted, give or take 6 dB.
+        for (choice, pitch, fitted) in [(4.0, 40, -66.0), (5.0, 26, -55.0)] {
+            let audio = held(choice, 48_000.0, pitch, 0.3);
+            let shaped = windowed(&audio);
+            let at = |n: f64| goertzel(&shaped, 48_000.0, n * hz(pitch)).powi(2);
+            let count = (1_000.0 / hz(pitch)) as usize;
+            let strongest = (1..=count).map(|n| at(n as f64)).fold(0.0, f64::max);
+            let between = (2..count).map(|n| at(n as f64 + 0.5)).sum::<f64>() / (count - 2) as f64;
+            let air = 10.0 * (between / strongest).log10();
+            assert!((air - fitted).abs() < 6.0, "{choice}: {air} dB");
+        }
+    }
+
+    #[test]
+    fn the_later_reeds_take_no_memory_when_every_voice_is_stolen() {
+        for (choice, low, _) in LATER {
+            let mut instrument = reed(choice, 48_000.0, 256).instrument;
+            instrument.set_param_by_key("legato", 0.0);
+            let mut buffer = AudioBuffer::stereo(256, 48_000.0);
+            let context = ProcessContext::realtime(48_000.0, 256, 0, 120.0, true);
+            let allocations = count_allocations(|| {
+                for (step, pitch) in (low..low + 30).enumerate() {
+                    instrument.set_param_by_key("release", 0.01 + 0.1 * step as f32);
+                    instrument.set_param_by_key("pressure", 0.03 * step as f32);
+                    let note = [NoteEvent::note_on(7, pitch, 0.8)];
+                    instrument.process(&note, &mut buffer, &context);
+                }
+            });
+            assert_eq!(allocations, 0, "{choice}");
+            assert_eq!(instrument.active_voices(), 12, "{choice}");
+        }
+    }
+
+    #[test]
+    fn the_later_reeds_do_not_depend_on_the_block_size_and_stay_bounded_at_every_setting() {
+        for (choice, low, high) in LATER {
+            let play = |rig: &mut Rig| {
+                for key in ["technique", "breathing", "breath_noise", "key_noise"] {
+                    rig.set_param(key, 1.0);
+                }
+                rig.render(
+                    60_000,
+                    &[
+                        NoteEvent::note_on(100, low, 0.7),
+                        NoteEvent::note_on(20_000, low + 7, 0.9),
+                        NoteEvent::NoteOff {
+                            frame: 21_000,
+                            key: low,
+                        },
+                        NoteEvent::NoteOff {
+                            frame: 50_000,
+                            key: low + 7,
+                        },
+                    ],
+                )
+            };
+            let reference = play(&mut reed(choice, 48_000.0, 1_024));
+            for block in [1, 64, 250] {
+                assert!(
+                    play(&mut reed(choice, 48_000.0, block)) == reference,
+                    "{choice} {block}"
+                );
+            }
+            // Any key at all, at the rate and quality that leave the bore the fewest samples.
+            for pitch in (0..=127).step_by(5).chain([111, 119, 127]) {
+                let mut rig = reed(choice, 44_100.0, 256);
+                rig.set_param("quality", 0.0);
+                let audio = rig.render(8_820, &[NoteEvent::note_on(0, pitch, 1.0)]);
+                assert!(peak(&audio) < 4.0, "{choice} {pitch}: {}", peak(&audio));
+            }
+            for rate in [44_100.0, 192_000.0] {
+                for (pressure, stiffness) in [(0.0, 1.0), (1.0, 0.0), (1.0, 1.0)] {
+                    let mut rig = reed(choice, rate, 256);
+                    for (key, value) in [
+                        ("pressure", pressure),
+                        ("reed_stiffness", stiffness),
+                        ("breath_noise", 1.0),
+                        ("attack", 0.001),
+                        ("release", 0.01),
+                    ] {
+                        rig.set_param(key, value);
+                    }
+                    let frames = (0.4 * rate) as usize;
+                    for pitch in [low, high] {
+                        let audio = rig.render(frames, &[NoteEvent::note_on(0, pitch, 1.0)]);
+                        assert!(
+                            peak(&audio) < 4.0,
+                            "{choice} {pitch} at {rate}: {}",
+                            peak(&audio)
+                        );
+                        assert!(audio.iter().all(|sample| sample.is_finite()));
+                    }
                 }
             }
         }
