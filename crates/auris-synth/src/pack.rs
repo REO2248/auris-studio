@@ -38,6 +38,7 @@ impl PluginPack for SynthPack {
         registry.register_instrument(|| Box::new(Chiptune::new()));
         registry.register_instrument(|| Box::new(Fm2::new()));
         registry.register_instrument(|| Box::new(crate::Sfx::new()));
+        crate::gm_effect::register(registry);
         for patch in AnalogPatch::ALL {
             registry.register_instrument(move || Box::new(Analog::new(patch)));
         }
@@ -178,6 +179,16 @@ mod tests {
                 "auris.synth.formant_lead",
                 "auris.synth.future_chord",
                 "auris.synth.glass_bell",
+                "auris.synth.gm_applause",
+                "auris.synth.gm_bird_tweet",
+                "auris.synth.gm_breath_noise",
+                "auris.synth.gm_guitar_fret_noise",
+                "auris.synth.gm_gunshot",
+                "auris.synth.gm_helicopter",
+                "auris.synth.gm_orchestra_hit",
+                "auris.synth.gm_reverse_cymbal",
+                "auris.synth.gm_seashore",
+                "auris.synth.gm_telephone_ring",
                 "auris.synth.growl_bass",
                 "auris.synth.house_bass",
                 "auris.synth.kick_bass",
@@ -268,6 +279,7 @@ mod tests {
                 || id == crate::DrumKit::ID
                 || id == crate::AuxPercussion::ID
                 || id == crate::BotanicalKit::ID
+                || id.starts_with("auris.synth.gm_")
                 || crate::AnalogPatch::from_id(&id).is_some_and(|p| !p.is_mono())
                 || WavetablePatch::from_id(&id).is_some_and(|p| !p.is_mono());
             if stereo {
