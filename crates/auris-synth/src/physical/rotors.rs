@@ -373,7 +373,6 @@ impl Rotors {
 
     /// Advances every phasor by one sample with `hammer` against them, adding what is heard to
     /// `out`. Returns the contact force and the displacement of the struck point.
-    #[allow(dead_code)] // Until the first striker outside the piano's calibration build.
     pub(super) fn ring_contact(
         &mut self,
         hammer: &mut super::coupled::CoupledHammer,

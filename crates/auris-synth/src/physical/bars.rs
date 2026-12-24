@@ -21,6 +21,9 @@
 //! A vibraphone is a machine as well. Its damper bar, a felt-covered rail under the bars, comes
 //! off them when the pedal goes down and back when it comes up, and the rod that carries it
 //! knocks the frame; an electric motor turns the discs through a belt, and hums while it does.
+//!
+//! A celesta's hammer is slow and soft enough for its plate to answer while it is still there,
+//! and its boxes ring with the plates rather than after them. It is solved apart, in [`steel`].
 
 use std::f32::consts::{PI, TAU};
 
@@ -33,6 +36,10 @@ use super::{Declick, Engine, Mute, Note, Performance, Quality, TICK, blow_scope,
 use crate::ParamBank;
 use std::borrow::Cow;
 
+mod steel;
+
+use steel::Steel;
+
 const P_HARDNESS: u32 = 0;
 const P_POSITION: u32 = 1;
 const P_DECAY: u32 = 2;
@@ -44,6 +51,7 @@ const P_TREMOLO: u32 = 7;
 const P_TREMOLO_RATE: u32 = 8;
 const P_PEDAL_NOISE: u32 = 9;
 const P_MOTOR_NOISE: u32 = 10;
+const P_KEY_NOISE: u32 = 11;
 
 /// The vibraphone's pedal: a rod and a felt rail meeting the frame, low and dull. Not
 /// measured: the Iowa vibraphone's damped notes show nothing above the room when the damper
@@ -89,6 +97,9 @@ enum Bar {
     Tine,
     /// A cantilevered cylindrical steel rod struck near its root inside a small cabinet: a toy piano.
     ToyPiano,
+    /// Steel plates over wooden boxes, struck by felt hammers. All of it is in [`steel`]; what
+    /// the matches below say of it is never read.
+    Celesta,
 }
 
 const BARS: &[Cow<'static, str>] = &[
@@ -98,6 +109,7 @@ const BARS: &[Cow<'static, str>] = &[
     Cow::Borrowed("Glockenspiel"),
     Cow::Borrowed("Tine"),
     Cow::Borrowed("Toy Piano"),
+    Cow::Borrowed("Celesta"),
 ];
 
 impl Bar {
@@ -108,7 +120,8 @@ impl Bar {
             2 => Self::Xylophone,
             3 => Self::Glockenspiel,
             4 => Self::Tine,
-            _ => Self::ToyPiano,
+            5 => Self::ToyPiano,
+            _ => Self::Celesta,
         }
     }
 
@@ -129,7 +142,7 @@ impl Bar {
             (Self::Xylophone, 1) => 3.0,
             (Self::Xylophone, 2) => 6.0,
             (Self::Xylophone, _) => beam(6.0),
-            (Self::Glockenspiel, _) => ((n + 0.5) / 1.505_6).powi(2),
+            (Self::Glockenspiel | Self::Celesta, _) => ((n + 0.5) / 1.505_6).powi(2),
             (Self::Tine, 1) => 6.267,
             (Self::Tine, 2) => 17.55,
             (Self::Tine, _) => 17.55 * ((n - 0.5) / 2.5).powi(2),
@@ -148,7 +161,7 @@ impl Bar {
             Self::Marimba => 1.0,
             Self::Vibraphone => 5.0,
             Self::Xylophone => 0.45,
-            Self::Glockenspiel => 4.0,
+            Self::Glockenspiel | Self::Celesta => 4.0,
             Self::Tine => 2.2,
             Self::ToyPiano => 1.65,
         }
@@ -259,7 +272,7 @@ impl Strike {
                         _ => 0.1 + 0.4 * low,
                     }
             }
-            Bar::Glockenspiel => {
+            Bar::Glockenspiel | Bar::Celesta => {
                 let damp_clang = 1.0 - 0.45 * self.box_share;
                 struck
                     * damp_clang
@@ -450,7 +463,7 @@ pub(super) fn descriptors() -> Vec<ParamDescriptor> {
         ParamDescriptor::percent(P_BODY, "body", "Resonator Tubes", TUBES),
         ParamDescriptor::new(P_RELEASE, "release", "Release", 0.01, 3.0, 0.35)
             .with_unit(ParamUnit::Seconds),
-        ParamDescriptor::new(P_BAR, "bar", "Bar", 0.0, 5.0, 0.0).with_choices(BARS),
+        ParamDescriptor::new(P_BAR, "bar", "Bar", 0.0, 6.0, 0.0).with_choices(BARS),
         ParamDescriptor::percent(P_TREMOLO, "tremolo", "Tremolo", 0.0),
         ParamDescriptor::new(
             P_TREMOLO_RATE,
@@ -463,6 +476,7 @@ pub(super) fn descriptors() -> Vec<ParamDescriptor> {
         .with_unit(ParamUnit::Hertz),
         ParamDescriptor::percent(P_PEDAL_NOISE, "pedal_noise", "Pedal Noise", 0.5),
         ParamDescriptor::percent(P_MOTOR_NOISE, "motor_noise", "Motor Noise", 0.0),
+        ParamDescriptor::percent(P_KEY_NOISE, "key_noise", "Key Noise", 0.5),
     ]
 }
 
@@ -568,6 +582,8 @@ pub(super) struct Bars {
     pedal: Keywork,
     pedal_down: bool,
     pedal_moves: u32,
+    /// The celesta, which has a voice of its own for each of the family's.
+    steel: Steel,
 }
 
 impl Bars {
@@ -583,6 +599,7 @@ impl Bars {
             pedal: Keywork::default(),
             pedal_down: false,
             pedal_moves: 0,
+            steel: Steel::default(),
         }
     }
 
@@ -691,6 +708,38 @@ impl Bars {
         }
     }
 
+    /// Takes the bars, other than the celesta's, to what the player is doing.
+    fn play(&mut self, performance: &Performance) {
+        let bent = performance.bend != self.performance.bend;
+        let pedalled = performance.lift() != self.performance.lift();
+        self.performance = *performance;
+        if bent {
+            let (cents, rate) = (performance.bend * 100.0, self.rate);
+            for voice in self.voices.iter_mut().filter(|voice| voice.sounding) {
+                voice.retune(cents, rate);
+            }
+        }
+        if pedalled && self.settings.bar == Bar::Vibraphone {
+            // The damper rail leaves the bars or lands on them, and the rod knocks the frame.
+            let down = self.is_pedal_down();
+            if down != self.pedal_down {
+                self.pedal_down = down;
+                self.pedal_moves = self.pedal_moves.wrapping_add(1);
+                let level = self.settings.pedal_knock * if down { LIFTING } else { 1.0 };
+                let seed = self.pedal_moves.wrapping_mul(0x9E37_79B9);
+                self.pedal.strike(PEDAL, level, 0.0, seed, 0.0);
+            }
+        }
+        if pedalled {
+            // Like a piano's, the damper bar comes off a note already fading.
+            for index in 0..self.voices.len() {
+                if self.voices[index].sounding && !self.voices[index].held {
+                    self.settle_damper(index);
+                }
+            }
+        }
+    }
+
     /// Lowers or lifts the damper bar on `index` to where its key and the pedal now put it.
     fn settle_damper(&mut self, index: usize) {
         let damping = self.performance.damping();
@@ -722,6 +771,7 @@ impl Engine for Bars {
             .collect();
         self.pan_step = 1.0 - (-1.0 / (0.010 * rate)).exp();
         self.pedal.prepare(rate);
+        self.steel.prepare(rate, voices);
         self.reset();
     }
 
@@ -745,6 +795,7 @@ impl Engine for Bars {
         self.pedal.reset();
         self.pedal_down = self.is_pedal_down();
         self.pedal_moves = 0;
+        self.steel.reset();
     }
 
     fn configure(&mut self, params: &ParamBank) {
@@ -761,6 +812,17 @@ impl Engine for Bars {
             pedal_knock: noise_level(params.at(P_PEDAL_NOISE), PEDAL_KNOCK),
             motor_hum: noise_level(params.at(P_MOTOR_NOISE), MOTOR_HUM),
         };
+        self.steel.configure(steel::Settings {
+            hardness: self.settings.hardness,
+            position: self.settings.position,
+            decay: self.settings.decay,
+            damping: self.settings.damping,
+            body: self.settings.tubes,
+            release: self.settings.release,
+            key_noise: noise_level(params.at(P_KEY_NOISE), 1.0),
+            pedal_noise: noise_level(params.at(P_PEDAL_NOISE), 1.0),
+            playing: self.settings.bar == Bar::Celesta,
+        });
         let (cents, rate) = (self.performance.bend * 100.0, self.rate);
         for index in 0..self.voices.len() {
             if self.voices[index].sounding {
@@ -773,6 +835,17 @@ impl Engine for Bars {
     fn start(&mut self, index: usize, note: &Note, quality: Quality) {
         let (rate, settings) = (self.rate, self.settings);
         let bar = settings.bar;
+        if bar == Bar::Celesta {
+            let last = self.voices.get_mut(index).map_or(0.0, |voice| {
+                voice.sounding = false;
+                voice.held = false;
+                voice.deferred = false;
+                std::mem::take(&mut voice.last)
+            });
+            self.steel.start(index, note, quality, last);
+            return;
+        }
+        let steel_last = self.steel.give_up(index);
         let pitch = note.pitch;
         let contact_absorb = decay_rate(0.22) * (0.4 + 0.6 * note.velocity);
         let shrink = (-contact_absorb / rate).exp();
@@ -824,7 +897,7 @@ impl Engine for Bars {
             return;
         };
         voice.declick = if note.stolen {
-            Declick::from(voice.last, rate)
+            Declick::from(voice.last + steel_last, rate)
         } else {
             Declick::default()
         };
@@ -850,7 +923,7 @@ impl Engine for Bars {
                 4_200.0 + 4_500.0 * hardness,
                 0.004_5 - 0.002 * hardness,
             ),
-            Bar::Glockenspiel => (
+            Bar::Glockenspiel | Bar::Celesta => (
                 amplitude * (0.16 + 0.32 * hardness),
                 2_800.0,
                 8_500.0 + 5_000.0 * hardness,
@@ -980,6 +1053,7 @@ impl Engine for Bars {
     }
 
     fn stop(&mut self, index: usize) {
+        self.steel.stop(index);
         let Some(voice) = self.voices.get_mut(index) else {
             return;
         };
@@ -991,6 +1065,7 @@ impl Engine for Bars {
     }
 
     fn silence(&mut self, index: usize) {
+        self.steel.silence(index);
         let rate = self.rate;
         if let Some(voice) = self.voices.get_mut(index) {
             voice.held = false;
@@ -999,35 +1074,18 @@ impl Engine for Bars {
         }
     }
 
+    fn hush(&mut self) {
+        self.steel.hush();
+    }
+
     fn perform(&mut self, performance: &Performance) {
-        let bent = performance.bend != self.performance.bend;
-        let pedalled = performance.lift() != self.performance.lift();
-        self.performance = *performance;
-        if bent {
-            let (cents, rate) = (performance.bend * 100.0, self.rate);
-            for voice in self.voices.iter_mut().filter(|voice| voice.sounding) {
-                voice.retune(cents, rate);
-            }
-        }
-        if pedalled && self.settings.bar == Bar::Vibraphone {
-            // The damper rail leaves the bars or lands on them, and the rod knocks the frame.
-            let down = self.is_pedal_down();
-            if down != self.pedal_down {
-                self.pedal_down = down;
-                self.pedal_moves = self.pedal_moves.wrapping_add(1);
-                let level = self.settings.pedal_knock * if down { LIFTING } else { 1.0 };
-                let seed = self.pedal_moves.wrapping_mul(0x9E37_79B9);
-                self.pedal.strike(PEDAL, level, 0.0, seed, 0.0);
-            }
-        }
-        if pedalled {
-            // Like a piano's, the damper bar comes off a note already fading.
-            for index in 0..self.voices.len() {
-                if self.voices[index].sounding && !self.voices[index].held {
-                    self.settle_damper(index);
-                }
-            }
-        }
+        self.steel.perform(performance, true);
+        self.play(performance);
+    }
+
+    fn let_go(&mut self, performance: &Performance) {
+        self.steel.perform(performance, false);
+        self.play(performance);
     }
 
     fn render(&mut self, mid: &mut [f32], side: &mut [f32], tick: bool) {
@@ -1099,9 +1157,14 @@ impl Engine for Bars {
                 *to_side += heard * voice.pan_now;
             }
         }
+        self.steel
+            .render(&mut mid[..frames], &mut side[..frames], tick);
     }
 
     fn level(&self, index: usize) -> f32 {
+        if self.steel.owns(index) {
+            return self.steel.level(index);
+        }
         self.voices
             .get(index)
             .filter(|voice| voice.sounding)
@@ -1111,12 +1174,19 @@ impl Engine for Bars {
     }
 
     fn is_held(&self, index: usize) -> bool {
+        if self.steel.owns(index) {
+            return self.steel.is_held(index);
+        }
         self.voices
             .get(index)
             .is_some_and(|voice| voice.held || voice.deferred)
     }
 
     fn observe(&self, index: usize, picture: &mut MotionVoice) {
+        if self.steel.owns(index) {
+            self.steel.observe(index, picture);
+            return;
+        }
         let Some(voice) = self.voices.get(index) else {
             return;
         };
