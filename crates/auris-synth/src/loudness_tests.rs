@@ -195,7 +195,10 @@ fn every_world_plucked_instrument_plays_its_phrase_at_the_same_loudness() {
     registry.install::<SynthPack>();
     let mut table = String::new();
     let mut outliers = Vec::new();
-    for (choice, name) in ["Sitar", "Banjo", "Oud"].into_iter().enumerate() {
+    for (choice, name) in ["Sitar", "Banjo", "Oud", "Mandolin"]
+        .into_iter()
+        .enumerate()
+    {
         let mut instrument = registry.create_instrument(id).unwrap();
         assert!(instrument.set_param_by_key("instrument", choice as f32));
         let rendered = render(instrument.as_mut(), &phrase(id));

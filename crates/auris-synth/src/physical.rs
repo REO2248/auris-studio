@@ -15,7 +15,7 @@
 //! | Harpsichord | one to three choirs of thin brass wire in two polarisations, on a light soundboard | a quill in a jack, bent until it slips off the string |
 //! | Guitar, Electric Guitar, Bass, Harp | a string in two polarisations, on a body or under a pickup | a finger or a pick, let go; on a bass, a thumb thrown at the string and the frets it comes down on |
 //! | Folk Strings | a koto, a shamisen on its drum, or a ukulele's nylon, in two polarisations | a tsume, a bachi or a fingertip, and the shamisen's sawari ridge solved against the string |
-//! | Sitar & Banjo | a sitar over its gourd with the strings that ring under it, a banjo on its drum head, or an oud's paired gut | a mizrab, a fingerpick or a risha, and the curved jawari bridge the string rolls along, solved against it |
+//! | Sitar & Banjo | a sitar over its gourd with the strings that ring under it, a banjo on its drum head, an oud's paired gut or a mandolin's paired steel | a mizrab, a fingerpick, a risha or a plectrum, and the curved jawari bridge the string rolls along, solved against it |
 //! | Strings | a travelling-wave string per player, on the body of its register | a bow: stick, slip, and the hysteresis between them |
 //! | Folk Bowed | an erhu's string on its python skin, a morin khuur's bundle of hair on its box, a hurdy-gurdy's with its drones | a bow, or a rosined wheel that never turns round, and the loose foot of the buzzing bridge |
 //! | Mallet | a tuned bar over a resonator tube, or a celesta's steel plate coupled to its box | a yarn or rubber mallet's Hertzian contact, or a felt hammer solved against the plate |
@@ -211,7 +211,7 @@ pub enum Model {
     /// Japanese and folk plucked strings: a koto, a shamisen with its buzzing nut, a ukulele.
     Koto,
     /// Resonant and membrane plucked strings: a sitar with its buzzing bridge and sympathetic
-    /// strings, a banjo on its drum head, and an oud's paired courses.
+    /// strings, a banjo on its drum head, and the paired courses of an oud and a mandolin.
     Sitar,
     /// Eastern and drone bowed strings: an erhu on its python skin, a morin khuur, and a
     /// hurdy-gurdy with its wheel, its drones and its buzzing bridge.
