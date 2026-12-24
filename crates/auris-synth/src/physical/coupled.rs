@@ -156,10 +156,12 @@ impl CoupledHammer {
 
     /// Speed of the striker, in metres per second, positive toward the body: once the contact is
     /// over, minus the speed it was thrown back at.
+    #[cfg(test)]
     pub(super) fn exit_speed(&self) -> f32 {
         self.speed
     }
 
+    #[cfg(test)]
     pub(super) fn modal_mass(&self) -> Option<f32> {
         // For an ideal string of wave impedance Z and period P, its mass is ZP/2.
         // A sine mode normalised to unit antinode displacement carries half that mass.
